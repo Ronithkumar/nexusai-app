@@ -1,6 +1,6 @@
 export type Theme = 'light' | 'dark'
 export interface User { id: string; name: string; email: string; theme: Theme; defaultModel: string | null }
-export interface Catalog { models: { id: string; name: string }[]; defaultModel: string }
+export interface Catalog { models: { id: string; name: string }[]; defaultModel: string | null; configured: boolean }
 export interface Summary { id: string; title: string; updatedAt: string }
 export interface HistoryPage { conversations: Summary[]; nextCursor: string | null }
 export interface Message {

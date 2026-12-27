@@ -50,6 +50,25 @@ async function noOverflow(page: Page) {
   expect(field!.x + field!.width).toBeLessThan(page.viewportSize()!.width)
 }
 
+test('missing provider setup preserves the draft and rechecks before sending', async ({page}) => {
+  let configured = false
+  await page.route('**/api/v1/models', async route => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...await response.json(), configured } })
+  })
+  await register(page)
+  await prompt(page, 'Keep my draft')
+  await expect(page.getByText(/configures OpenRouter/)).toBeVisible()
+  await expect(input(page)).toHaveValue('Keep my draft')
+  await expect(button(page, 'Send message')).toBeDisabled()
+  await expect(page.getByRole('article')).toHaveCount(0)
+  configured = true
+  await button(page, 'Check again').click()
+  await expect(input(page)).toHaveValue('Keep my draft')
+  await button(page, 'Send message').click()
+  await expect(page.getByRole('table')).toBeVisible()
+})
+
 test('guest keyboard navigation, draft, model menu and authentication boundary', async ({page}) => {
   await start(page)
   await screenshot(page, 'desktop')
@@ -59,7 +78,7 @@ test('guest keyboard navigation, draft, model menu and authentication boundary',
   await page.keyboard.press('Enter')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
-  await expect(button(page, 'Select model, GPT-OSS 120B')).toBeVisible()
+  await expect(button(page, 'Select model, Gemma 4 31B')).toBeVisible()
   await button(page, 'Brainstorm').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByText(/five creative/).click()
@@ -96,12 +115,12 @@ test('registration, selected model, SSE, Markdown, copy, edit, regeneration, sea
   await context.grantPermissions(['clipboard-write', 'clipboard-read'])
   await register(page)
   await button(page, 'Select model, Auto').click()
-  await page.getByRole('button', { name: /Qwen3 Coder/ }).click()
+  await page.getByRole('button', { name: /Gemma 4 31B/ }).click()
   await prompt(page, 'Show a multiplication example')
   await expect(button(page, 'Stop generating')).toBeVisible()
   await expect(page.getByText('Here is a', {exact: true})).toBeVisible()
   await expect(page.getByRole('table')).toContainText('42')
-  await expect(page.locator('.markdown')).toContainText('Qwen3 Coder')
+  await expect(page.locator('.markdown')).toContainText('Gemma 4 31B')
   await expect(page.locator('.hljs-keyword')).toHaveText('const')
   await screenshot(page, 'conversation')
   await button(page, 'Copy code').click()
@@ -140,7 +159,7 @@ test('registration, selected model, SSE, Markdown, copy, edit, regeneration, sea
 test('settings, login persistence, sign out, new chat and clear history', async ({page}) => {
   const email = await register(page)
   await button(page, 'Settings').click()
-  await page.getByLabel('Default model').selectOption({ label: 'Llama 3.3 70B' })
+  await page.getByLabel('Default model').selectOption({ label: 'Nemotron 3.5 Lightning' })
   await page.getByLabel('Display name').fill('Morgan')
   await button(page, 'Dark').click()
   await button(page, 'Save changes').click()
@@ -159,7 +178,7 @@ test('settings, login persistence, sign out, new chat and clear history', async 
   await page.getByLabel('Email', {exact:true}).fill(email)
   await page.locator('input[name=password]').fill(password)
   await page.getByRole('dialog').getByRole('button', {name:'Sign in'}).click()
-  await expect(button(page, 'Select model, Llama 3.3 70B')).toBeVisible()
+  await expect(button(page, 'Select model, Nemotron 3.5 Lightning')).toBeVisible()
   await expect(button(page, 'First chat')).toBeVisible()
   await expect(button(page, 'Second chat')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark')

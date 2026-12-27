@@ -2,15 +2,15 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { z } from 'zod'
 import { AIError, providerError, type AIProvider, type ProviderMetrics } from './provider.js'
 import { readCompletion } from './stream.js'
+import { createCatalogReader } from './catalog.js'
 
 export { AIError, type AIProvider, type ProviderMetrics, type StreamEvent, type StreamInput } from './provider.js'
 
 const freeRouter = 'openrouter/free'
 const names: Record<string, string> = {
   [freeRouter]: 'Auto',
-  'openai/gpt-oss-120b:free': 'GPT-OSS 120B',
-  'meta-llama/llama-3.3-70b-instruct:free': 'Llama 3.3 70B',
-  'qwen/qwen3-coder:free': 'Qwen3 Coder',
+  'google/gemma-4-31b-it:free': 'Gemma 4 31B',
+  'nvidia/nemotron-3.5-lightning:free': 'Nemotron 3.5 Lightning',
 }
 
 const freeModel = z.string().trim().max(128).refine(
@@ -32,8 +32,11 @@ export const aiEnvSchema = z.object({
 export function createOpenRouter(env: z.infer<typeof aiEnvSchema>, metrics?: ProviderMetrics): AIProvider {
   const allowed = new Set(env.OPENROUTER_MODELS)
   if (!allowed.has(env.DEFAULT_MODEL)) throw new Error('DEFAULT_MODEL must appear in OPENROUTER_MODELS.')
+  const models = [...allowed].map(id => ({ id, name: names[id] ?? id.slice(0, -5) }))
   return {
-    models: [...allowed].map((id) => ({ id, name: names[id] ?? id.slice(0, -5) })),
+    models,
+    listModels: createCatalogReader(models),
+    configured: !!env.OPENROUTER_API_KEY,
     defaultModel: env.DEFAULT_MODEL,
     async *stream({ model, messages, signal: client }) {
       if (!allowed.has(model) || !freeModel.safeParse(model).success) {

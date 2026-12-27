@@ -117,6 +117,28 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('API using real PostgreSQ
     expect(incoming.length).toBe(count)
   })
 
+  it('rejects missing credentials and retired models before changing history', async () => {
+    const path = await create()
+    const count = incoming.length
+    try {
+      mock.configured = false
+      const catalog = await http.get(api + '/models').set(headers).expect(200)
+      expect(catalog.body.configured).toBe(false)
+      const response = await http.post(path + '/stream').set(first).send(input).expect(503)
+      expect(response.body.error.code).toBe('PROVIDER_UNCONFIGURED')
+      mock.configured = true
+      mock.listModels = async () => []
+      await http.get(api + '/models').set(headers).expect(200, { configured: true, models: [], defaultModel: null })
+      const retired = await http.post(path + '/stream').set(first).send(input).expect(400)
+      expect(retired.body.error.code).toBe('MODEL_UNAVAILABLE')
+      expect((await http.get(path).set(first)).body.conversation.messages).toEqual([])
+      expect(incoming.length).toBe(count)
+    } finally {
+      delete mock.configured
+      delete mock.listModels
+    }
+  })
+
   it('enforces CSRF, CORS, session checks, and body limits', async () => {
     await http.delete(api + '/conversations').set(first).set('X-NexusAI-User', randomUUID()).expect(401)
     await http.get(api + '/auth/me').set(first).set('X-NexusAI-User', userId).expect(200)

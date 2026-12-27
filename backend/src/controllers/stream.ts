@@ -1,7 +1,7 @@
 import type { RequestHandler, Response } from 'express'
 import { once } from 'node:events'
 import { AIError } from '../ai/index.js'
-import { safeError, unavailable } from '../errors.js'
+import { ApiError, safeError, unavailable } from '../errors.js'
 import type { Runtime } from '../runtime.js'
 import { beginTurn, finishTurn, type Outcome } from '../services/chat.js'
 import { idSchema, promptSchema, type Prompt } from '../validation.js'
@@ -74,6 +74,13 @@ export function streamController(runtime: Runtime): RequestHandler {
     const id = idSchema.parse(req.params.id)
     const input = promptSchema.parse(req.body)
     ensureModel(runtime, input.model)
+    if (runtime.provider.configured === false) {
+      throw new ApiError(503, 'PROVIDER_UNCONFIGURED', 'Configure OpenRouter on the server to enable chat.')
+    }
+    const listed = await runtime.provider.listModels?.()
+    if (listed && !listed.some(m => m.id === input.model)) {
+      throw new ApiError(400, 'MODEL_UNAVAILABLE', 'This model is no longer listed as free. Refresh and select another model.')
+    }
     if (runtime.draining) throw unavailable()
     if (res.destroyed) return
     const abort = new AbortController()

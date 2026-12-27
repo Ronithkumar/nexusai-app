@@ -612,6 +612,10 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "configured": {
+            "type": "boolean",
+            "description": "Whether the server has provider credentials. This is not a live inference or quota check."
+          },
           "models": {
             "type": "array",
             "items": {
@@ -630,17 +634,17 @@
               "required": ["id","name"]
             },
             "maxItems": 32,
-            "minItems": 1
+            "minItems": 0
           },
           "defaultModel": {
-            "type": "string",
+            "type": ["string","null"],
             "minLength": 1,
             "maxLength": 256,
             "description": "Choose a current ID from GET /api/v1/models.",
             "examples": ["openrouter/free"]
           }
         },
-        "required": ["models","defaultModel"]
+        "required": ["models","defaultModel","configured"]
       },
       "EmptyConversation": {"type":"object","additionalProperties":false,"properties":{}},
       "Rename": {

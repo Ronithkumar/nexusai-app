@@ -134,6 +134,9 @@ header > .hint:after { transform: none; left: 0; }
 .composer-wrap, .thread { width: min(100%, 752px); margin: 0 auto; }
 .home .composer-wrap { margin: auto; }
 .welcome { text-align: center; }
+.setup-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; line-height: 1.55; color: var(--sub); margin: 0 4px 12px; background: var(--wash); padding: 10px 14px; border-radius: 12px; }
+.setup-notice a { text-decoration: underline; }
+.setup-notice button { min-height: 30px; }
 .orb { margin: 0 auto 24px; height: clamp(82px, 11.4dvh, 114px); filter: drop-shadow(0 7px 15px #3b82f636); }
 h1 { font-size: clamp(30px, 3vw, 38px); font-weight: 590; letter-spacing: -.048em; line-height: 1.2; text-wrap: balance; margin-bottom: 32px; }
 .composer { border-radius: 23px; border: 1px solid var(--outline); background: var(--surface); padding: 18px 16px 13px; box-shadow: 0 5px 22px #2f4e8a0c, 0 2px 5px #14265708; transition: box-shadow .15s, border-color .15s; }

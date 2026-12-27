@@ -2,7 +2,21 @@
 
 **Review date** 27 December 2026
 
-**Independent sign-off for local application handover.** The final runs passed all 69 backend tests and all 10 browser tests. No known Critical or High defects remain open. Production approval remains conditional on the live provider smoke test and deployment checks in the [DevOps handover](DEVOPS-HANDOVER.md).
+**Independent sign-off for local application handover.** The initial independent runs passed all 69 backend tests and all 10 browser tests. No known Critical or High defects remain open. Production approval remains conditional on the target-environment checks in the [DevOps handover](DEVOPS-HANDOVER.md).
+
+## Follow-up provider verification
+
+The original named defaults disappeared from the public free catalog. The API now filters the configured list against live metadata, and a missing key blocks generation before an edit can replace stored messages. A separate independent run passed all 60 provider and API cases. The expanded development regression passed 72 backend tests and 11 browser cases, including catalog filtering and draft preservation when credentials are missing.
+
+Separate live smoke requests went through the Vite proxy, authenticated API and OpenRouter. Each used a short synthetic prompt, then read the conversation back from the API. The temporary verification accounts were removed. No API key or user conversation appears in the evidence.
+
+| Selection | First text | Terminal event | Database readback |
+| --- | ---: | --- | --- |
+| Auto | 1.45 s | done | Complete, exact match |
+| Gemma 4 31B | 1.22 s | done | Complete, exact match |
+| Nemotron 3.5 Lightning | 4.82 s | done | Complete, exact match |
+
+Two other candidates, GLM 5.3 and LFM3 1.7B, returned provider limits and were excluded from the defaults. This one-time check does not establish ongoing capacity, latency or production readiness.
 
 ## Environment and scope
 
@@ -11,7 +25,7 @@ The independent QA agent reviewed the brief, application code, API contract, dat
 - Vitest 4.1.12, V8 coverage, Prisma 6.19.3 and Supertest 7.3.2 exercised application logic, API routes and persistence. The integration suite requires both test connection URLs and skips its database cases if they are absent. Both URLs were set for these runs.
 - Playwright 1.66.1 drove installed Chrome 159 in headless mode, using the built client through Vite preview and the Express API. Desktop, tablet and mobile refer to viewport sizes in Chrome.
 - The adapter suite substitutes controlled fetch responses. The API and browser suites inject an asynchronous provider that streams synthetic text. No automated case contacted an inference service.
-- No authorized OpenRouter credential was available for a separate live smoke test. Provider acceptance of the request, current availability, real-world latency and live quota behavior remain unverified.
+- The initial automated and independent runs used no live credential. The later, separate live checks are documented above.
 
 ## Execution record
 
@@ -53,6 +67,8 @@ V8 includes the backend TypeScript source, excluding the executable entry point 
 | QA-01 | High | Open a signed-in chat in two tabs. Type an unsent draft in tab B, sign out in tab A and return to B. | The other tab clears identity, messages and draft. | Eight seconds after sign-out, tab B still displayed the email, messages and private draft. | Session changes refresh other tabs. The client also binds requests to its expected account and the server rejects a mismatch. Independent browser and API retests passed. |
 | QA-02 | Medium | Open Settings. Expire that fixture’s session in PostgreSQL. Select Sign out. | Leave the private screen and remove account data on an expired session. | Settings showed an error alongside the email, history and account actions. | Settings now propagates HTTP 401 to the session reset handler. The independent expired-session test passed. |
 | QA-03 | Low | Compare the desktop sidebar’s scroll width with its client width after registration. | Content and tooltips fit within the sidebar. | The collapse tooltip extended past the boundary, stopping three tests at the shared width check. | Right-aligned the tooltip. All three affected flows passed on the rebuilt client. |
+| AI-01 | High | Start without a provider key and try to send a message or replace an existing turn. | Explain the configuration issue before changing history. | The API created a failed reply before reporting the missing key. | A setup notice and an API preflight guard preserve drafts and history. Regression passed. |
+| AI-02 | Medium | Compare the original named defaults with the provider's public catalog. | Offer free choices currently listed. | All three named IDs were absent. | Updated the defaults and added cached discovery. The final choices each passed a live smoke test. |
 
 ## Evidence and limits
 

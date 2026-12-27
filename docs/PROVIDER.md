@@ -4,14 +4,15 @@ The API makes text-only requests to `https://openrouter.ai/api/v1/chat/completio
 
 ## Selecting free models
 
-The public `GET /api/v1/models` route returns the configured choices, without contacting OpenRouter. Treat this list as an operator-maintained allowlist. Capacity, region, upstream policy and quota can still make a listed model unavailable. The default entries come from the following OpenRouter listings.
+The public `GET /api/v1/models` route intersects the operator allowlist with the [OpenRouter catalog](https://openrouter.ai/docs/api_reference/models). The server requests public metadata without credentials or prompts. Each replica shares one in-flight refresh, limits it to three seconds and caches results for ten minutes. If discovery fails, it retains its last selection, initially the configured allowlist, and retries discovery on demand after a minute. Health checks never make a catalog request.
+
+Only configured IDs with zero advertised prompt, completion and optional request costs survive a successful refresh. If the configured default is absent, the picker presents the first available free choice. If none remain, the client keeps the draft and offers to recheck. The server rejects a selection that has retired before it can replace any saved turn. Capacity, region, upstream policy and quota can still make a listed model unavailable.
 
 | Selector | ID | Behavior |
 | --- | --- | --- |
 | Auto | [openrouter/free](https://openrouter.ai/docs/guides/routing/routers/free-router) | OpenRouter selects an eligible free model on each request. The underlying model can change between turns. |
-| GPT-OSS 120B | [openai/gpt-oss-120b:free](https://openrouter.ai/openai/gpt-oss-120b:free) | Explicit free variant |
-| Llama 3.3 70B | [meta-llama/llama-3.3-70b-instruct:free](https://openrouter.ai/meta-llama/llama-3.3-70b-instruct:free) | Explicit free variant |
-| Qwen3 Coder | [qwen/qwen3-coder:free](https://openrouter.ai/qwen/qwen3-coder:free) | Explicit free variant |
+| Gemma 4 31B | [google/gemma-4-31b-it:free](https://openrouter.ai/google/gemma-4-31b-it:free) | Explicit free variant |
+| Nemotron 3.5 Lightning | [nvidia/nemotron-3.5-lightning:free](https://openrouter.ai/nvidia/nemotron-3.5-lightning:free) | Explicit free variant |
 
 To rotate the selection, check the [free model catalog](https://openrouter.ai/collections/free-models) and set `OPENROUTER_MODELS` to a comma-separated list of 1–32 distinct IDs. Set `DEFAULT_MODEL` to one of them. Besides `openrouter/free`, the adapter accepts lowercase `provider/model:free` variants outside the reserved OpenRouter namespace. Bare IDs, paid model names, unrelated routers, duplicates and chained modifiers fail validation. A configured model ID is at most 128 characters. Apply the same configuration to all replicas and restart them to load it.
 
@@ -21,7 +22,7 @@ The stream endpoint checks the submitted model against that list. The adapter re
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `OPENROUTER_API_KEY` | Empty | Without a key, chat emits `PROVIDER_UNCONFIGURED`. Account, history and operations routes remain available. |
+| `OPENROUTER_API_KEY` | Empty | Without a key, chat returns HTTP 503 with `PROVIDER_UNCONFIGURED` before storing a turn. Account, history and operations routes remain available. |
 | `DEFAULT_MODEL` | `openrouter/free` | Initial selection before an account preference is applied |
 | `AI_TIMEOUT_MS` | 90000 | Total upstream deadline including retries, from 100 to 300000 milliseconds |
 | `AI_MAX_TOKENS` | 2048 | Requested output token cap, from 1 to 8192 |

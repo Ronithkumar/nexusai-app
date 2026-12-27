@@ -22,7 +22,7 @@
 
 NexusAI is a TypeScript application with a React client, an Express API, PostgreSQL persistence and Redis-backed rate limits. The server holds the provider key and streams text over Server-Sent Events (SSE). You can choose a specific free model or let OpenRouter route a request to an eligible free model.
 
-**Project status** · The local application passed independent QA with 69 backend tests, 10 browser tests and 97.72% measured backend line coverage. Automated tests use mocked inference. A live OpenRouter smoke test and deployment checks remain open. See the [test evidence](docs/QA-REPORT.md) and [known limitations](docs/KNOWN-ISSUES.md).
+**Project status** · The latest regression passed 72 backend tests and 11 browser tests. Automated tests use mocked inference. Separate live smoke tests verified streamed and persisted responses from all three default choices. Free capacity varies by account and time. See the [test evidence](docs/QA-REPORT.md) and [known limitations](docs/KNOWN-ISSUES.md).
 
 ## Contents
 
@@ -149,7 +149,7 @@ The API validates settings at startup. The [environment reference](docs/ENVIRONM
 | `HOST`, `PORT` | `127.0.0.1`, `4000` | Bind the API to the appropriate interface and port. |
 | `CORS_ORIGINS` | Localhost and 127.0.0.1 on port 5173 | Set exact browser origins when the web address changes. Production requires HTTPS origins. |
 | `SESSION_HOURS` | 168 | Set the fixed lifetime of signed-in sessions. |
-| `OPENROUTER_MODELS` | Auto and three named free model IDs | Maintain the operator-approved free allowlist. |
+| `OPENROUTER_MODELS` | Auto and two named free model IDs | Maintain the operator-approved free allowlist. |
 | `DEFAULT_MODEL` | `openrouter/free` | Select a member of the allowlist as the app default. |
 | `AI_TIMEOUT_MS`, `AI_MAX_TOKENS` | 90000, 2048 | Control provider time and requested output length. |
 | `CONTEXT_MESSAGES`, `CONTEXT_CHARS` | 24, 32000 | Bound the transcript sent for each inference request. |
@@ -163,11 +163,10 @@ For non-default Vite ports, copy [frontend/.env.example](frontend/.env.example) 
 | Selector | Configured ID |
 | --- | --- |
 | Auto | `openrouter/free` |
-| GPT-OSS 120B | `openai/gpt-oss-120b:free` |
-| Llama 3.3 70B | `meta-llama/llama-3.3-70b-instruct:free` |
-| Qwen3 Coder | `qwen/qwen3-coder:free` |
+| Gemma 4 31B | `google/gemma-4-31b-it:free` |
+| Nemotron 3.5 Lightning | `nvidia/nemotron-3.5-lightning:free` |
 
-These are configured choices. Availability changes with quotas, provider policy and capacity. Auto can use different eligible free models on different turns. To change the list, consult the [OpenRouter free catalog](https://openrouter.ai/collections/free-models), update `OPENROUTER_MODELS` and ensure `DEFAULT_MODEL` remains in the list. There is no automatic paid fallback. See [provider behavior and extension points](docs/PROVIDER.md) for price guards, validation, retries and error handling.
+One OpenRouter key covers every listed model. The server checks the public catalog and filters out retired or priced entries. Free capacity can still change between requests. Auto can use different eligible free models on different turns. To change the list, consult the [OpenRouter free catalog](https://openrouter.ai/collections/free-models), update `OPENROUTER_MODELS` and ensure `DEFAULT_MODEL` remains in the list. There is no automatic paid fallback. See [provider behavior and extension points](docs/PROVIDER.md) for discovery, price guards, validation, retries and error handling.
 
 ## Using the workspace
 
@@ -336,7 +335,7 @@ The server stores readable conversation text and sends a bounded portion to Open
 | API exits during startup | Check the reported configuration field names. Confirm the backend working directory and a sufficiently long signing key. |
 | Readiness returns 503 | Check both service URLs, credentials, availability and Redis permissions. Confirm schema migration separately. |
 | Sign-in fails with 403 | Match the exact frontend origin and port in `CORS_ORIGINS` and preserve the mutation header through the proxy. |
-| Chat reports an unconfigured provider | Set the backend-only OpenRouter key and restart the API. Health probes intentionally skip inference. |
+| Chat reports an unconfigured provider | Set the backend-only OpenRouter key in `backend/.env`, restart the API and choose **Check again**. `GET /api/v1/models` should return `configured: true`. Health probes intentionally skip inference. |
 | Model unavailable or quota exhausted | Review the configured free variants, provider limits and key scope. Wait for quota renewal or select a different available free model. |
 | Replies arrive all at once | Disable response buffering, compression and caching on the stream route. Check that SSE comments pass through the proxy. |
 | Browser tests cannot start | Build the frontend, set both test URLs, migrate the isolated database and free ports 4001 and 5174. |

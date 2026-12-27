@@ -10,6 +10,8 @@ export type StreamEvent =
 
 export interface AIProvider {
   models: { id: string; name: string }[]
+  listModels?: () => Promise<AIProvider['models']>
+  configured?: boolean
   defaultModel: string
   stream(input: StreamInput): AsyncIterable<StreamEvent>
 }
@@ -34,7 +36,7 @@ export function providerError(status: number) {
   switch (status) {
     case 402:
     case 429:
-      return new AIError('PROVIDER_LIMIT', 429, 'The free model quota is exhausted. Try again later.')
+      return new AIError('PROVIDER_LIMIT', 429, 'OpenRouter has limited this request. Try another free model or wait and retry.')
     case 400:
     case 404:
     case 503:

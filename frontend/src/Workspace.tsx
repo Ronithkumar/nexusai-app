@@ -1,4 +1,4 @@
-import { useState, useLayoutEffect, useRef, lazy, Suspense, memo, type RefObject } from 'react'
+import { useState, useLayoutEffect, useRef, lazy, Suspense, memo, type ReactNode, type RefObject } from 'react'
 import { ArrowDown, ArrowUp, BookOpen, CirclePlus, LoaderCircle, Pencil, RefreshCw, Square, X } from 'lucide-react'
 import { type Catalog, type Message } from './api'
 import { IconButton } from './ui'
@@ -13,6 +13,7 @@ const Answer = memo(function Answer({ text }: { text: string }) {
 })
 
 interface Props {
+  setup: ReactNode
   session: ReturnType<typeof useChat>
   input: RefObject<HTMLTextAreaElement | null>
   catalog: Catalog
@@ -64,7 +65,7 @@ function Messages({ session, input, catalog, model }: Props) {
         {m.status !== 'streaming' && <div className="message-actions">
           {m.content && <CopyButton text={m.content} />}
           {m.role === 'user' ? <IconButton label="Edit message" icon={Pencil} disabled={busy || loading || pending} onClick={() => edit(m)} />
-            : m === last && <IconButton label="Regenerate response" icon={RefreshCw} disabled={busy || loading || pending || !!session.editing}
+            : m === last && <IconButton label="Regenerate response" icon={RefreshCw} disabled={busy || loading || pending || !!session.editing || !catalog.configured || !model}
               onClick={() => void session.send({ regenerateId: m.id, model })} />}
         </div>}
       </article>)}
@@ -74,7 +75,7 @@ function Messages({ session, input, catalog, model }: Props) {
 }
 
 export function Workspace(props: Props) {
-  const { session, input, catalog, submit, library, alert } = props
+  const { session, input, catalog, model, submit, library, alert } = props
   const { busy, draft, editing, loading, pending } = session
   const empty = !session.chat?.messages.length
   const file = useRef<HTMLInputElement>(null)
@@ -107,6 +108,7 @@ export function Workspace(props: Props) {
         <Orb />
         <h1>How can I help you today?</h1>
       </div>}
+      {props.setup}
       <form className="composer" onSubmit={e => { e.preventDefault(); submit() }}>
         {editing && <div className="edit-warning">Editing replaces this message and all replies after it.
           <IconButton label="Cancel edit" icon={X} onClick={session.cancelEdit} />
@@ -128,7 +130,7 @@ export function Workspace(props: Props) {
             {draft.length > 7200 && <small>{draft.length}/8000</small>}
             {busy ? <button type="button" className="send" key="stop" aria-label="Stop generating" onClick={session.stop}><Square fill="currentColor" size={15}/></button>
               : <button type="submit" key="send" className="send" aria-label={editing ? 'Save and resend' : 'Send message'}
-                disabled={!draft.trim() || loading || pending || !catalog.models.length}><ArrowUp strokeWidth={2.3} size={22}/></button>}
+                disabled={!draft.trim() || loading || pending || !catalog.configured || !model}><ArrowUp strokeWidth={2.3} size={22}/></button>}
           </div>
         </div>
       </form>

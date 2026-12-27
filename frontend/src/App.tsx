@@ -13,13 +13,13 @@ const shortcuts = [
   ['New chat', 'Ctrl Shift O'], ['Search chats', 'Ctrl K'], ['Focus composer', 'Ctrl /'],
   ['Send message', 'Enter'], ['Insert new line', 'Shift Enter'], ['Stop response or close dialog', 'Esc']
 ]
-const emptyCatalog: Catalog = { models: [], defaultModel: '' }
+const emptyCatalog: Catalog = { models: [], defaultModel: null, configured: false }
 const sessionChange = 'nexus-session-change'
 const notifyTabs = () => localStorage.setItem(sessionChange, String(Date.now()))
 const storedModel = () => localStorage.getItem('guest-model') ?? ''
 function preferred(catalog: Catalog, user: User | null) {
   const preference = user ? user.defaultModel : storedModel()
-  return catalog.models.some(m => m.id === preference) ? preference! : catalog.defaultModel
+  return catalog.models.some(m => m.id === preference) ? preference! : catalog.defaultModel ?? ''
 }
 
 export function App() {
@@ -36,6 +36,7 @@ export function App() {
   const [notice, setNotice] = useState('')
   const [working, setWorking] = useState(false)
   const [dialogError, setDialogError] = useState('')
+  const [checking, setChecking] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const sidebar = useRef<HTMLElement>(null)
   const queued = useRef(false)
@@ -49,12 +50,28 @@ export function App() {
   }, [])
   const session = useChat(report)
   const locked = session.loading || session.busy
+  const blocked = !catalog.configured || !catalog.models.length
   const drawer = mobile && expanded
   const hideDrawer = () => { if (mobile) expand(false) }
   const close = () => { setPanel(null); queued.current = false; setDialogError('') }
   const focus = () => requestAnimationFrame(() => input.current?.focus())
   const showPanel = (value: Panel) => { hideDrawer(); setDialogError(''); setPanel(value) }
   const library = (initial: number) => showPanel({ type: 'prompts', initial })
+
+  async function recheck() {
+    setChecking(true)
+    setError('')
+    try {
+      const list = await api<Catalog>('/models')
+      setCatalog(list)
+      if (!list.models.some(m => m.id === model)) setModel(preferred(list, user))
+      if (list.configured && list.models.length) {
+        setNotice('Chat is enabled')
+        focus()
+      }
+    } catch (e) { report(e) }
+    finally { setChecking(false) }
+  }
 
   function accept(account: User | null, list: Catalog) {
     setNotice('')
@@ -131,7 +148,7 @@ export function App() {
     focus()
   }
   function submit() {
-    if (!session.draft.trim() || locked || session.pending || !model || boot !== 'ready') return
+    if (!session.draft.trim() || locked || session.pending || !model || boot !== 'ready' || blocked) return
     if (!user) {
       queued.current = true
       showPanel('login')
@@ -224,7 +241,7 @@ export function App() {
       notifyTabs()
       close()
       setError('')
-      if (resume) {
+      if (resume && !blocked) {
         setModel(model)
         void session.send({ model, content: session.draft.trim() })
       }
@@ -295,7 +312,13 @@ export function App() {
           <IconButton label="Dismiss error" icon={X} onClick={() => setError('')} />}
       </div>}
       {notice && <p className="toast" role="status">{notice}</p>}
-      <Workspace input={input} session={session} catalog={catalog} model={model} submit={submit} library={library} alert={setError} />
+      <Workspace input={input} session={session} catalog={catalog} model={model} submit={submit} library={library} alert={setError}
+        setup={blocked && boot === 'ready' && <div className="setup-notice" role="status">
+          <span>{catalog.configured ? 'No configured free models are available. Check the server model list.' :
+            import.meta.env.DEV ? <>Add an <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer" className="text-link">OpenRouter key</a> to <code>backend/.env</code> and restart the API.</> :
+              'Chat is disabled until an administrator configures OpenRouter.'}</span>
+          <button className="text-link shrink-0" disabled={checking} onClick={recheck}>{checking ? 'Checking…' : 'Check again'}</button>
+        </div>} />
       <footer>NexusAI can make mistakes. Check important information.</footer>
     </main>
     {modal()}

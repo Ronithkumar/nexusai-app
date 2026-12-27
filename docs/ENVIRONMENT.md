@@ -20,7 +20,7 @@ Copy [backend/.env.example](../backend/.env.example) to `backend/.env` for local
 | `API_REQUESTS_PER_MINUTE` | 180, range 1–10000 | Shared budget per client IP for the versioned API |
 | `CHAT_REQUESTS_PER_MINUTE` | 10, range 1–1000 | Stream attempts per authenticated user |
 | `OPENROUTER_API_KEY` | Empty disables generation | Private backend-only OpenRouter key. The app can run without one |
-| `OPENROUTER_MODELS` | Four IDs in the example file | 1–32 unique comma-separated free IDs. See [model rules](PROVIDER.md) |
+| `OPENROUTER_MODELS` | Three IDs in the example file | 1–32 unique comma-separated free IDs. See [model rules](PROVIDER.md) |
 | `DEFAULT_MODEL` | `openrouter/free` | Must match the configured list. A valid account preference overrides it |
 | `AI_MAX_TOKENS` | 2048, range 1–8192 | Output tokens requested for one turn |
 | `AI_TIMEOUT_MS` | 90000, range 100–300000 | Total provider deadline including one possible retry |

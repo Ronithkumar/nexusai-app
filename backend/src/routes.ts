@@ -15,7 +15,11 @@ export function api(runtime: Runtime) {
   const chatLimit = rateLimit(runtime, 'chat', config.CHAT_REQUESTS_PER_MINUTE)
 
   router.use(rateLimit(runtime, 'api', config.API_REQUESTS_PER_MINUTE))
-  router.get('/models', (_req, res) => res.json({ models: provider.models, defaultModel: provider.defaultModel }))
+  router.get('/models', async (_req, res) => {
+    const models = await provider.listModels?.() ?? provider.models
+    const defaultModel = models.find(m => m.id === provider.defaultModel)?.id ?? models[0]?.id ?? null
+    res.json({ models, defaultModel, configured: provider.configured !== false })
+  })
   router.post('/auth/register', loginLimit, auth.register)
   router.post('/auth/login', loginLimit, auth.login)
   router.use(requireSession(runtime))

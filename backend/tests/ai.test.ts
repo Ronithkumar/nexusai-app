@@ -29,6 +29,42 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('OpenRouter model policy', () => {
+  it('intersects a credential-free, cached catalog with the operator allowlist', async () => {
+    const provider = createOpenRouter(env)
+    const pricing = { prompt: '0', completion: '0' }
+    const [auto, retired, paid] = provider.models
+    request.mockResolvedValueOnce(Response.json({ data: [
+      { id: auto.id, pricing },
+      { id: 'not/allowed:free', pricing },
+      { id: paid.id, pricing: { ...pricing, request: '0.2' } },
+    ] }))
+    const [first, second] = await Promise.all([provider.listModels!(), provider.listModels!()])
+    expect(first).toEqual([auto])
+    expect(first).not.toContainEqual(retired)
+    expect(second).toEqual(first)
+    expect(await provider.listModels!()).toEqual(first)
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(request.mock.calls[0][0]).toBe('https://openrouter.ai/api/v1/models')
+    expect(request.mock.calls[0][1]?.headers).toBeUndefined()
+  })
+
+  it('keeps the last selection on outages and drops every priced listing', async () => {
+    const provider = createOpenRouter(env)
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(100)
+    try {
+      request.mockResolvedValueOnce(failure(503))
+      expect(await provider.listModels!()).toEqual(provider.models)
+      clock.mockReturnValue(61_000)
+      request.mockResolvedValueOnce(Response.json({ data: [
+        { id: input.model, pricing: { prompt: '0', completion: '0.01' } }
+      ] }))
+      expect(await provider.listModels!()).toEqual([])
+      clock.mockReturnValue(700_000)
+      request.mockRejectedValueOnce(new Error('offline'))
+      expect(await provider.listModels!()).toEqual([])
+    } finally { clock.mockRestore() }
+  })
+
   it.each(['', 'openrouter/auto', 'openai/gpt-4o', 'openrouter/auto:free', 'a/b:free:online',
     'a/b:free,paid/model', 'a/b:free,a/b:free', 'a/b:free,', 'a/b:c:free', 'a/b?:free'])(
     'rejects invalid, duplicate or paid model configuration %s', (models) => {
@@ -61,7 +97,7 @@ describe('OpenRouter model policy', () => {
 
 describe('OpenRouter streaming', () => {
   it('selects only the requested free model and decodes byte-fragmented UTF-8, comments and usage', async () => {
-    const model = 'openai/gpt-oss-120b:free'
+    const model = 'google/gemma-4-31b-it:free'
     const bytes = new TextEncoder().encode(
       ': OPENROUTER PROCESSING\r\n\r\n' +
       packet({ choices: [{ delta: { role: 'assistant', reasoning: 'internal' } }] }) +

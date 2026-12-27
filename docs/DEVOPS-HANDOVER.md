@@ -1,6 +1,6 @@
 # DevOps handover
 
-**Status** · Independent QA approved the application for local handover. Production rollout remains conditional on a live, free-only OpenRouter completion and the environment checks below. No infrastructure was created or deployed. The repository contains application source, migrations, tests and documentation.
+**Status** · Independent QA approved the application for local handover. A local free-only OpenRouter smoke test subsequently passed. Production rollout remains conditional on the target-environment checks below. No infrastructure was created or deployed. The repository contains application source, migrations, tests and documentation.
 
 ## Runtime contract
 
@@ -53,7 +53,7 @@ Consult [all variables and ranges](ENVIRONMENT.md) before startup. Configuration
 | Operational clients → API | Same HTTP port | Allow only approved probes and metric scrapers |
 | API → database | PostgreSQL port from URL, commonly 5432 | DNS, authenticated database access and certificate validation |
 | API → rate limiter | Redis port from URL, commonly 6379 | DNS, protected Redis access and permitted commands |
-| API → provider | HTTPS 443 to `openrouter.ai` | Streaming POST to `/api/v1/chat/completions`, public CA trust, outbound DNS |
+| API → provider | HTTPS 443 to `openrouter.ai` | Public GET to `/api/v1/models` and authenticated streaming POST to `/api/v1/chat/completions`, public CA trust, outbound DNS |
 | Build and test only | npm registry, Prisma engine distribution, optional browser downloads | Use approved registries, mirrors and caches. Inter fonts are bundled locally |
 | Local development only | Vite 5173, API 4000 | `npm run dev` proxies the relative API paths |
 | Browser tests only | Vite preview 5174, test API 4001 | Synthetic AI and isolated services, bound to loopback |
@@ -105,7 +105,7 @@ SIGTERM or SIGINT marks the runtime draining, stops accepting requests, signals 
 
 ## Acceptance and remaining checks
 
-- Install, generate, migrate the isolated test database with `npm run db:migrate:test`, build, then run `npm run test:coverage` and `npm run test:e2e`. Use the [test configuration](ENVIRONMENT.md). The [independent QA report](QA-REPORT.md) records **69/69 backend tests**, **97.72% backend line coverage**, **10/10 browser cases** and no unresolved Critical or High defects. Both npm audits returned zero findings. Browser tests and API tests deliberately use mocked inference.
+- Install, generate, migrate the isolated test database with `npm run db:migrate:test`, build, then run `npm run test:coverage` and `npm run test:e2e`. Use the [test configuration](ENVIRONMENT.md). The [QA report](QA-REPORT.md) records the initial independent sign-off and the additional provider regression. Both npm audits returned zero findings. Browser tests and API tests deliberately use mocked inference.
 - Before external release, run a separate authorized live test with a non-sensitive prompt and a dedicated restricted key. Confirm the requested free model, incremental text, terminal event, stored content after reload and provider-side accounting. Do not substitute a paid variant on failure.
 - Verify the actual build target, native dependencies, TLS, secure cookies, secret rotation, forwarded IPs, CSP, database restore, proxy streaming and shutdown under load. Test the supported browser and assistive-technology matrix. Review [known issues](KNOWN-ISSUES.md) with the application owner.
 

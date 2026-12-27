@@ -4,7 +4,7 @@
 
 ## Request conventions
 
-- Use `/api/v1` for application requests. For a quick, credential-free check, run `curl http://127.0.0.1:4000/api/v1/models`. Model discovery returns the configured list without consuming inference quota.
+- Use `/api/v1` for application requests. For a quick, credential-free check, run `curl http://127.0.0.1:4000/api/v1/models`. Model discovery filters the allowlist against the public provider catalog without consuming inference quota. The `configured` flag reports whether a key is present. It cannot verify acceptance or remaining quota. If no free choices remain, the array is empty and `defaultModel` is null.
 - Send JSON as `Content-Type: application/json`. The server accepts uncompressed JSON up to 64 KiB. Use exactly the documented fields. Text limits count JavaScript UTF-16 code units. NULs and lone surrogates are invalid text.
 - Include `X-NexusAI: 1` on every POST, PATCH and DELETE, including registration and login. The server checks any supplied Origin against its exact allowlist. Use the frontend proxy for same-origin access in development. For cross-origin browsers, allow credentials and keep the frontend and API on the same site so SameSite cookies work.
 - Send `X-NexusAI-User` with the signed-in user's UUID when a workspace is open. This optional header prevents a stale tab from acting under a new account's cookie. The API returns HTTP 401 if the ID differs from the verified JWT subject. The cookie and session record are always required on protected routes.
@@ -22,7 +22,7 @@ Paths in this table are relative to `/api/v1`. Registration, login and model loo
 | POST `/auth/logout` | No body | 204, revokes only this session and clears the cookie |
 | GET `/auth/me` | None | 200 with `{user}` |
 | PATCH `/auth/me` | One or more of `name`, `theme`, `defaultModel` | 200 with `{user}` |
-| GET `/models` | None | 200 with `{models: [{id, name}], defaultModel}` |
+| GET `/models` | None | 200 with `{models: [{id, name}], defaultModel, configured}` |
 | GET `/conversations` | Optional `q` and `cursor` | 200 with `{conversations, nextCursor}` |
 | POST `/conversations` | `{}` | 201 with `{conversation}` |
 | GET `/conversations/{id}` | Optional `before` | 200 with `{conversation}` |
