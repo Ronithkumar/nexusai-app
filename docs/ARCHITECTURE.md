@@ -2,6 +2,8 @@
 
 NexusAI has a static browser client and one stateless HTTP API. An API replica can authenticate any session and serve any conversation. A single streaming HTTP connection stays on its original replica until it ends. No session affinity is necessary for later requests.
 
+In [local Compose](CONTAINERS.md), Caddy serves the static client and proxies same-origin API traffic to Express. PostgreSQL uses a named volume and Redis holds transient quotas. A short-lived migration container completes before the API starts. Pods can reuse these images with service discovery and injected secrets. The diagram shows the HTTPS boundary used in production.
+
 ## Components
 
 ```mermaid

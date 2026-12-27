@@ -38,6 +38,8 @@ The conversation service keeps the entire current prompt and adds recent complet
 
 ## Verification and extension
 
+With [Docker Compose](CONTAINERS.md), save `OPENROUTER_API_KEY` in the ignored `backend/.env` and run `docker compose up --wait`. Only the API receives this file. Use `npm run compose:check` to check key presence and model discovery without consuming inference quota. In Kubernetes inject the key into the API workload and roll out updated replicas when rotating it.
+
 Run `npm test -w backend -- tests/ai.test.ts` at the repository root. These tests replace fetch and use deterministic local streams. They perform no model requests. For a separate live smoke test with an authorized key, select Auto, send a short non-sensitive prompt, verify a terminal `done` event and reload the saved chat. A successful readiness probe does not establish provider availability.
 
 Implement future providers behind `AIProvider` in [provider.ts](../backend/src/ai/provider.ts). Each adapter supplies its model list, one default and an asynchronous stream of text deltas and usage events. Map external failures to locally defined `AIError` values, enforce the provider’s own free-only policy, respect the caller’s abort signal and supply attempt metrics. Select the implementation in [runtime.ts](../backend/src/runtime.ts) without exposing credentials or rewriting the conversation persistence layer.

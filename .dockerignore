@@ -1,0 +1,22 @@
+# Only send the manifests, source and configuration used by the image build.
+**
+!package.json
+!package-lock.json
+!backend/package.json
+!backend/tsconfig*.json
+!backend/src/**
+!backend/prisma/schema.prisma
+!backend/prisma/migrations/**/migration.sql
+!backend/prisma/migrations/migration_lock.toml
+!frontend/package.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/public/**
+!frontend/src/**
+!docker/Caddyfile
+**/.env*
+**/.npmrc
+**/*.pem
+**/*.key
+**/node_modules

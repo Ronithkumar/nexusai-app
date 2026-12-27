@@ -18,6 +18,10 @@
 
 ## Operational security requirements
 
+The [local Compose stack](CONTAINERS.md) binds only the web port to loopback. HTTP and development cookies are intended for that local boundary. The [build context allowlist](../.dockerignore) excludes environment files and local credentials. The generated root `.env`, API environment and PostgreSQL volume contain sensitive material. Anyone with Docker daemon access can inspect container environments. Use `docker compose config --quiet` for validation and keep expanded configuration, inspection output and credentials out of bug reports.
+
+Use production mode with HTTPS origins for deployed replicas. Supply secrets through the platform at runtime. The local database role initializes and migrates the development database. Use separate least-privilege roles in production. Review pinned image digests and scan all three final images, including the migration toolchain, before publishing.
+
 - Use end-to-end TLS where applicable, a dedicated workload identity and least-privilege service credentials. Keep runtime and migration privileges separate. Keep JWT signing keys consistent across replicas. Rotate immediately after suspected exposure and plan for user sign-in after rotation.
 - Restrict the API listener to trusted front doors and operational clients. Do not expose `/metrics` to the public. Align proxy hop count, overwrite forwarded client headers at the boundary, and test limits from both direct and proxied networks.
 - Helmet protects Express responses. The static frontend host must supply its own security policy. Start with `default-src 'self'`, `script-src 'self'`, `style-src 'self' 'unsafe-inline'` for dynamic styles, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'` and `connect-src 'self'` for the production build. Verify the policy in staging. Set HSTS only for domains ready for HTTPS enforcement.

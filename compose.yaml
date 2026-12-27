@@ -1,0 +1,124 @@
+name: nexusai
+
+x-database-url: &database-url "postgresql://nexusai:${NEXUSAI_POSTGRES_PASSWORD:?Run npm run compose:init}@postgres:5432/nexusai?connection_limit=5&pool_timeout=5&connect_timeout=3"
+
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      POSTGRES_DB: nexusai
+      POSTGRES_USER: nexusai
+      POSTGRES_PASSWORD: ${NEXUSAI_POSTGRES_PASSWORD:?Run npm run compose:init}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "nexusai", "-d", "nexusai"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  redis:
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    user: redis
+    environment:
+      REDIS_PASSWORD: ${NEXUSAI_REDIS_PASSWORD:?Run npm run compose:init}
+    command:
+      - sh
+      - -ec
+      - |
+        exec redis-server - --save "" --appendonly no <<EOF
+        requirepass $$REDIS_PASSWORD
+        EOF
+    networks: [data]
+    tmpfs: [/data]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  migrate:
+    image: nexusai-migrate:local
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: *database-url
+      CHECKPOINT_DISABLE: "1"
+    networks: [data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: nexusai-api:local
+    build:
+      context: .
+      target: api
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      # The loopback HTTP site uses development cookies with the compiled server.
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: "4000"
+      CORS_ORIGINS: "http://127.0.0.1:${NEXUSAI_WEB_PORT:-8080},http://localhost:${NEXUSAI_WEB_PORT:-8080}"
+      TRUST_PROXY_HOPS: "1"
+      DATABASE_URL: *database-url
+      REDIS_URL: "redis://:${NEXUSAI_REDIS_PASSWORD:?Run npm run compose:init}@redis:6379/0"
+      JWT_SECRET: ${NEXUSAI_JWT_SECRET:?Run npm run compose:init}
+    networks: [app, data]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  web:
+    image: nexusai-web:local
+    build:
+      context: .
+      target: web
+    environment:
+      API_UPSTREAM: api:4000
+    networks: [app]
+    ports:
+      - "127.0.0.1:${NEXUSAI_WEB_PORT:-8080}:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+
+networks:
+  app:
+  data:
+    internal: true
+
+volumes:
+  pgdata:
