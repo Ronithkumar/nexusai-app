@@ -2,6 +2,21 @@
 
 Copy [backend/.env.example](../backend/.env.example) to `backend/.env` for local development. Environment variables injected by the process take precedence. Start via the npm scripts so the working directory resolves correctly. Production should inject secrets at runtime. Never store them in a web build, repository, shell history or logs.
 
+## Docker Compose and pod settings
+
+From the repository root, `npm run compose:init` creates an ignored `.env` from [the Compose template](../.env.example). Each secret is generated from 32 random bytes and encoded as hex for use in URLs. The command leaves existing files unchanged. The four names below belong to the Compose configuration and are separate from the API's own environment.
+
+| Root variable | Local use |
+| --- | --- |
+| `NEXUSAI_WEB_PORT` | Host loopback port, default 8080. Sets the published port and both allowed browser origins. |
+| `NEXUSAI_POSTGRES_PASSWORD` | Initializes the PostgreSQL role and supplies both the API and migration `DATABASE_URL`. Preserve it with the named volume. |
+| `NEXUSAI_REDIS_PASSWORD` | Protects the Redis instance and supplies the API's `REDIS_URL`. |
+| `NEXUSAI_JWT_SECRET` | Supplies the API's `JWT_SECRET`. Rotation invalidates existing sessions. |
+
+Only the API reads the optional `backend/.env`. Compose overrides `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `HOST`, `PORT`, `NODE_ENV`, `CORS_ORIGINS` and `TRUST_PROXY_HOPS`. Other settings, including `OPENROUTER_API_KEY`, model selection and request limits, come from that file or the API defaults. Keep unrelated secrets out of it. Rerun `docker compose up --wait` to apply edits. Check for exported `NEXUSAI_*` variables if a shell overrides the root file.
+
+The compiled API image defaults to production on `0.0.0.0:4000`. Compose uses development cookies for loopback HTTP. In pods use the [API variables below](#express-api) directly, with HTTPS origins and shared runtime secrets. Set `API_UPSTREAM` on the **web container** to the API Service and port, or `127.0.0.1:4000` when sharing a network namespace. It defaults to `api:4000` and is read by Caddy at startup. See [Docker and Kubernetes pods](CONTAINERS.md).
+
 ## Express API
 
 | Variable | Default or requirement | Purpose |

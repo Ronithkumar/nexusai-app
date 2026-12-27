@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
+  <a href="docs/CONTAINERS.md">Docker and pods</a> ·
   <a href="docs/ARCHITECTURE.md">Architecture</a> ·
   <a href="docs/API.md">API</a> ·
   <a href="docs/QA-REPORT.md">QA report</a> ·
@@ -27,7 +28,7 @@ NexusAI is a TypeScript application with a React client, an Express API, Postgre
 ## Contents
 
 - [Features](#features) and [screenshots](#screenshots)
-- [Quick start](#quick-start) and [configuration](#configuration)
+- [Quick start with Docker](#quick-start), [native development](#native-development) and [configuration](#configuration)
 - [Using the workspace](#using-the-workspace)
 - [Architecture](#architecture) and [repository layout](#repository-layout)
 - [API and streaming](#api-and-streaming)
@@ -71,6 +72,23 @@ These are Playwright captures of the application using synthetic accounts and a 
 </details>
 
 ## Quick start
+
+With **Docker Compose 2.24+** using Linux containers and **Node.js 24 with npm**, run the following from a checkout of this branch. No host database, Redis server or `npm install` is needed.
+
+```sh
+npm run compose:up
+npm run compose:check
+```
+
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080) and choose **Sign up**. Compose starts with a separate database, so existing native accounts and chats stay in their original database. There is no default account. The first run generates local credentials in the ignored root `.env`, builds the web, API and migration images, applies migrations and waits for healthy services.
+
+**To get live replies**, put `OPENROUTER_API_KEY` in `backend/.env`. Compose reuses an existing key. After saving a new key, run `docker compose up --wait`. The [model catalog](http://127.0.0.1:8080/api/v1/models) reports `configured` without revealing the key. The check command never sends a prompt.
+
+Stop with `npm run compose:down`. This preserves accounts and conversations. See [Docker and Kubernetes pods](docs/CONTAINERS.md) for a Docker-only setup, custom ports, troubleshooting, and how to reuse the same images with cluster secrets and service discovery.
+
+## Native development
+
+Use this workflow for hot reload and the backend and browser test suites.
 
 ### 1. Prepare your environment
 
@@ -142,7 +160,7 @@ Choose **Sign up**, enter a name, an email and a password of 12–128 characters
 
 ## Configuration
 
-The API validates settings at startup. The [environment reference](docs/ENVIRONMENT.md) lists all accepted values, ranges, units and connection parameters.
+The API validates settings at startup. The table below shows native defaults. The [environment reference](docs/ENVIRONMENT.md) covers Compose overrides, pod settings, ranges, units and connection parameters.
 
 | Setting | Default | When to change it |
 | --- | --- | --- |
@@ -232,7 +250,10 @@ nexusai-app/
 │   └── src/               Workspace, UI, API client and styles
 ├── e2e/                   Browser suites and test-only provider server
 ├── docs/                  Reference guides, API contract and QA evidence
-├── scripts/               Local development and test migration helpers
+├── scripts/               Development, Compose setup, checks and test migrations
+├── docker/Caddyfile       Static web server and streaming API proxy
+├── Dockerfile             Linux web, API and one-shot migration images
+├── compose.yaml           Local five-service environment
 ├── package-lock.json      Shared dependency lockfile
 └── playwright.config.ts   Isolated browser test configuration
 ```
@@ -295,6 +316,10 @@ The provider suite mocks network responses. API and browser suites use test-only
 
 | Command | Purpose |
 | --- | --- |
+| `npm run compose:init` | Create private local settings once, preserving an existing root `.env` |
+| `npm run compose:up` | Initialize, build, migrate and start the stack in the background |
+| `npm run compose:check` | Check web assets, routing, operational path isolation and model discovery |
+| `npm run compose:down` | Stop and remove local containers and networks, keeping PostgreSQL data |
 | `npm ci` | Install the pinned workspaces from a clean dependency tree |
 | `npm run db:generate` | Generate Prisma Client after installation or schema changes |
 | `npm run db:migrate` | Apply pending SQL migrations to the configured application database |
@@ -319,7 +344,7 @@ Build the static web client and API together. Serve the frontend over HTTPS and 
 | `GET /health/ready` | PostgreSQL and Redis responded within the configured deadline |
 | `GET /metrics` | Per-process Prometheus metrics for HTTP, active streams, provider attempts, latency and Node.js |
 
-Restrict operational endpoints to trusted clients. The [DevOps handover](docs/DEVOPS-HANDOVER.md) covers reverse proxies, database pooling, network access, timeouts, signals, initial sizing estimates and release checks. This repository contains no infrastructure or deployment configuration.
+These routes are on the API listener. The Compose web proxy serves its own liveness check and keeps API diagnostics private. See [runtime images and pod configuration](docs/CONTAINERS.md#running-the-images-in-kubernetes-pods) and the [DevOps handover](docs/DEVOPS-HANDOVER.md) for production networking, database pooling, timeouts, signals, initial sizing estimates and release checks.
 
 ## Security and privacy
 
@@ -331,6 +356,7 @@ The server stores readable conversation text and sends a bounded portion to Open
 
 | Symptom | What to check |
 | --- | --- |
+| Compose fails to start or a previous login is missing | Check `docker compose ps -a` and the [Compose troubleshooting guide](docs/CONTAINERS.md#troubleshooting). Each environment has its own database. |
 | Missing Prisma client or Windows DLL lock | Stop running API processes and rerun `npm run db:generate`. Keep the generated client compatible with the target OS. |
 | API exits during startup | Check the reported configuration field names. Confirm the backend working directory and a sufficiently long signing key. |
 | Readiness returns 503 | Check both service URLs, credentials, availability and Redis permissions. Confirm schema migration separately. |

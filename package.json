@@ -17,6 +17,10 @@
     "node": "^20.19.0 || ^22.13.0 || >=24.0.0"
   },
   "scripts": {
+    "compose:init": "node scripts/init-compose.mjs",
+    "compose:up": "npm run compose:init && docker compose up --build --wait",
+    "compose:check": "node scripts/check-compose.mjs",
+    "compose:down": "docker compose down",
     "dev": "node scripts/dev.mjs",
     "dev:api": "npm run dev -w backend",
     "dev:web": "npm run dev -w frontend",

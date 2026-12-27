@@ -4,6 +4,8 @@
 
 ## Request conventions
 
+With [Docker Compose](CONTAINERS.md), use `http://127.0.0.1:8080/api/v1` for application requests. API health and metrics are available on `api:4000` inside the application network. The web route `/health/live` checks Caddy alone.
+
 - Use `/api/v1` for application requests. For a quick, credential-free check, run `curl http://127.0.0.1:4000/api/v1/models`. Model discovery filters the allowlist against the public provider catalog without consuming inference quota. The `configured` flag reports whether a key is present. It cannot verify acceptance or remaining quota. If no free choices remain, the array is empty and `defaultModel` is null.
 - Send JSON as `Content-Type: application/json`. The server accepts uncompressed JSON up to 64 KiB. Use exactly the documented fields. Text limits count JavaScript UTF-16 code units. NULs and lone surrogates are invalid text.
 - Include `X-NexusAI: 1` on every POST, PATCH and DELETE, including registration and login. The server checks any supplied Origin against its exact allowlist. Use the frontend proxy for same-origin access in development. For cross-origin browsers, allow credentials and keep the frontend and API on the same site so SameSite cookies work.

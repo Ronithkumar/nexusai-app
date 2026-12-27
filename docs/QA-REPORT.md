@@ -4,6 +4,21 @@
 
 **Independent sign-off for local application handover.** The initial independent runs passed all 69 backend tests and all 10 browser tests. No known Critical or High defects remain open. Production approval remains conditional on the target-environment checks in the [DevOps handover](DEVOPS-HANDOVER.md).
 
+## Container verification
+
+The [Compose workflow](CONTAINERS.md) was exercised on Docker Desktop with Linux amd64 containers and Compose 5.5.1. The images used Node.js 24.24.0, Caddy 2.11.9, PostgreSQL 18.7 and Redis 8.12.2. An independent review checked Compose resolution, credential generation with LF and CRLF templates, preservation of existing settings, build context exclusions and the smoke helper. Runtime checks were performed separately.
+
+| Check | Observed result |
+| --- | --- |
+| Initial startup and rebuild | All three image targets built. Migration exited 0. PostgreSQL, Redis, API and web reached healthy state. Redis rejected an unauthenticated request. |
+| Web and API | `npm run compose:check` passed for the entry point, SPA fallback, JavaScript asset, API authentication, model discovery and private routes. Only web published a loopback port. |
+| Authentication and inference | A disallowed origin was rejected. A synthetic account received an HTTP-only session. A free Auto request streamed through Caddy, ended with `done` and matched the saved text. |
+| Persistence | After a full `down` and `up` with the named volume retained, migration reported no pending changes. A new connection using the same session returned the saved reply. Temporary accounts were removed. |
+| Clean setup without credentials | The Docker-only initializer and a separate stack on port 18080 worked without `backend/.env`. The catalog reported `configured: false`. Stopping the API produced both drain messages and exit code 0. |
+| Pod networking | A temporary web container sharing the API network namespace reached the model endpoint at `127.0.0.1:4000`. The regular stack used Compose DNS. |
+
+Type checking and 44 provider unit tests passed for this change. The pod check used Docker networking. Cluster scheduling, ingress, TLS, production credentials, other CPU architectures and load remain target-environment checks.
+
 ## Follow-up provider verification
 
 The original named defaults disappeared from the public free catalog. The API now filters the configured list against live metadata, and a missing key blocks generation before an edit can replace stored messages. A separate independent run passed all 60 provider and API cases. The expanded development regression passed 72 backend tests and 11 browser cases, including catalog filtering and draft preservation when credentials are missing.
@@ -74,7 +89,7 @@ V8 includes the backend TypeScript source, excluding the executable entry point 
 
 - **Authentication and access control.** Tests cover password salting and validation, rejected credentials and JWTs, expiration, revocation, cookie flags, CORS, CSRF, body limits, ownership, cursor scoping, invalid IDs and manipulation of protected fields. PostgreSQL assertions check saved text, token usage, edits, regeneration, pagination and deletion.
 - **Provider and streaming.** Tests cover a configured free-only model list, malformed input, bounded retry before response streaming, quotas, timeouts, interrupted or oversized streams, UTF-8 boundaries, cancellation, expired generation leases and final status persistence.
-- **Operations.** Tests exercise health endpoints, dependency loss, shared Redis limits, request and correlation IDs, metrics, log-field privacy and HTTP shutdown with an in-flight stream. Shutdown tests invoke the server’s drain routine. The developer also observed “Draining HTTP server” followed by “HTTP server stopped” after Ctrl+C on Windows. The enclosing PowerShell process returned 1 on interruption. Supervisor exit status and infrastructure termination remain unverified.
+- **Operations.** Tests exercise health endpoints, dependency loss, shared Redis limits, request and correlation IDs, metrics, log-field privacy and HTTP shutdown with an in-flight stream. Shutdown tests invoke the server’s drain routine. The developer also observed “Draining HTTP server” followed by “HTTP server stopped” after Ctrl+C on Windows. The enclosing PowerShell process returned 1 on interruption. The later Docker stop check exited cleanly. Cluster termination remains unverified.
 - **Browser flows.** Playwright exercised guest drafts, keyboard navigation, registration, login, model choices, streaming and stopping through the preview proxy, copy, syntax highlighting, edit, regeneration, persisted search, rename, deletion, settings and themes. It also checked that unsafe Markdown produced no links, images, scripts or tracking requests in the supplied fixture. The sample sizes were 1440 × 900, 820 × 1000 and 390 × 844.
 - **Accessibility.** The axe scan returned zero violations on the workspace, registration dialog and dark conversation for the configured WCAG A and AA tags. Focus and keyboard tests included the model picker, composer, search and mobile sidebar.
 - **Exposure checks.** A scan of the built client JavaScript found no server variable names for credentials, OpenRouter key prefixes, database or Redis URLs, or upstream completion endpoint. This is a limited static check.

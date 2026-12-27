@@ -1,6 +1,6 @@
 # DevOps handover
 
-**Status** · Independent QA approved the application for local handover. A local free-only OpenRouter smoke test subsequently passed. Production rollout remains conditional on the target-environment checks below. No infrastructure was created or deployed. The repository contains application source, migrations, tests and documentation.
+**Status** · Independent QA approved the application for local handover. The repository now includes [Docker Compose and three Linux image targets](CONTAINERS.md). Production rollout remains conditional on the target-environment checks below. No cluster or cloud resources were provisioned.
 
 ## Runtime contract
 
@@ -15,6 +15,8 @@
 See [component diagram and request sequence](ARCHITECTURE.md), [OpenAPI](openapi.json), [environment matrix](ENVIRONMENT.md) and [security review](SECURITY.md).
 
 ### Build and installation
+
+For container builds use the root [Dockerfile](../Dockerfile) with the `migrate`, `api` and `web` targets. Generate and compile on the target platform during the build. Promote the same image digests after testing. Follow the [pod configuration](CONTAINERS.md#running-the-images-in-kubernetes-pods) for workload boundaries, runtime secrets and health checks. The manual workflow below also supports native builds.
 
 Use **Node.js 24 LTS** and npm with the committed root `package-lock.json`. TypeScript, Vite, Tailwind, Prisma CLI and the native build tools are build-time dependencies. The lockfile also includes Vitest, Supertest, Playwright and axe for verification. Generate the Prisma client on a platform compatible with the final Node runtime, CPU, libc and OpenSSL. Windows-generated native engines cannot run on a Linux target.
 
@@ -56,6 +58,7 @@ Consult [all variables and ranges](ENVIRONMENT.md) before startup. Configuration
 | API → provider | HTTPS 443 to `openrouter.ai` | Public GET to `/api/v1/models` and authenticated streaming POST to `/api/v1/chat/completions`, public CA trust, outbound DNS |
 | Build and test only | npm registry, Prisma engine distribution, optional browser downloads | Use approved registries, mirrors and caches. Inter fonts are bundled locally |
 | Local development only | Vite 5173, API 4000 | `npm run dev` proxies the relative API paths |
+| Local Compose only | Loopback 8080 → web 8080 → API 4000 | Caddy serves the SPA and forwards API requests. PostgreSQL, Redis and the API have no published host ports. |
 | Browser tests only | Vite preview 5174, test API 4001 | Synthetic AI and isolated services, bound to loopback |
 
 ### Reverse proxy and streaming
@@ -109,4 +112,4 @@ SIGTERM or SIGINT marks the runtime draining, stops accepting requests, signals 
 - Before external release, run a separate authorized live test with a non-sensitive prompt and a dedicated restricted key. Confirm the requested free model, incremental text, terminal event, stored content after reload and provider-side accounting. Do not substitute a paid variant on failure.
 - Verify the actual build target, native dependencies, TLS, secure cookies, secret rotation, forwarded IPs, CSP, database restore, proxy streaming and shutdown under load. Test the supported browser and assistive-technology matrix. Review [known issues](KNOWN-ISSUES.md) with the application owner.
 
-All infrastructure provisioning, packaging, deployment automation and monitoring deployments remain with the DevOps engineer.
+DevOps owns registry publication, base-image updates, infrastructure provisioning, Kubernetes manifests, deployment automation and monitoring deployments.
