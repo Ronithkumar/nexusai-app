@@ -1,0 +1,904 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "NexusAI API",
+    "version": "1.0.0",
+    "description": "Use JSON bodies of at most 64 KiB. Include cookies and X-NexusAI: 1 on mutations. Browser origins must be explicitly allowed. String length checks use UTF-16 code units. API errors before streaming use ErrorResult. During a stream, inspect each SSE data field as a StreamEvent."
+  },
+  "servers": [{"url":"/","description":"API origin"}],
+  "security": [{"ProductionSession":[]},{"LocalSession":[]}],
+  "tags": [
+    {"name":"Account","description":"Sessions and user preferences"},
+    {"name":"Models","description":"Configured free models"},
+    {"name":"Conversations","description":"User-owned chats and generated responses"},
+    {"name":"Operations","description":"Process, dependency and metrics endpoints"}
+  ],
+  "paths": {
+    "/api/v1/auth/register": {
+      "parameters": [{"$ref":"#/components/parameters/Correlation"}],
+      "post": {
+        "tags": ["Account"],
+        "operationId": "register",
+        "summary": "Create an account and sign in",
+        "security": [],
+        "parameters": [{"$ref":"#/components/parameters/Mutation"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Register"}}}},
+        "responses": {
+          "201": {
+            "description": "Create an account and sign in",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"},
+              "Set-Cookie": {"$ref":"#/components/headers/Session"}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/UserResult"}}}
+          },
+          "400": {"$ref":"#/components/responses/BadRequest"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "415": {"$ref":"#/components/responses/UnsupportedMedia"},
+          "429": {"$ref":"#/components/responses/RateLimit"},
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "parameters": [{"$ref":"#/components/parameters/Correlation"}],
+      "post": {
+        "tags": ["Account"],
+        "operationId": "login",
+        "summary": "Sign in with email and password",
+        "security": [],
+        "parameters": [{"$ref":"#/components/parameters/Mutation"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Login"}}}},
+        "responses": {
+          "200": {
+            "description": "Sign in with email and password",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"},
+              "Set-Cookie": {"$ref":"#/components/headers/Session"}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/UserResult"}}}
+          },
+          "400": {"$ref":"#/components/responses/BadRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "415": {"$ref":"#/components/responses/UnsupportedMedia"},
+          "429": {"$ref":"#/components/responses/RateLimit"},
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "parameters": [{"$ref":"#/components/parameters/Correlation"},{"$ref":"#/components/parameters/Workspace"}],
+      "post": {
+        "tags": ["Account"],
+        "operationId": "logout",
+        "summary": "Revoke this session and clear its cookie",
+        "parameters": [{"$ref":"#/components/parameters/Mutation"}],
+        "responses": {
+          "204": {
+            "description": "Revoke this session and clear its cookie",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"},
+              "Set-Cookie": {"$ref":"#/components/headers/Session"}
+            }
+          },
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "429": {"$ref":"#/components/responses/RateLimit"},
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "parameters": [{"$ref":"#/components/parameters/Correlation"},{"$ref":"#/components/parameters/Workspace"}],
+      "get": {
+        "tags": ["Account"],
+        "operationId": "getProfile",
+        "summary": "Read the signed-in user",
+        "responses": {
+          "200": {
+            "description": "Read the signed-in user",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/UserResult"}}}
+          },
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "429": {"$ref":"#/components/responses/RateLimit"},
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      },
+      "patch": {
+        "tags": ["Account"],
+        "operationId": "updateProfile",
+        "summary": "Change the display name, theme or preferred model",
+        "parameters": [{"$ref":"#/components/parameters/Mutation"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/Settings"},
+              "example": {"theme":"dark","defaultModel":null}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change the display name, theme or preferred model",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/UserResult"}}}
+          },
+          "400": {"$ref":"#/components/responses/BadRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "415": {"$ref":"#/components/responses/UnsupportedMedia"},
+          "429": {"$ref":"#/components/responses/RateLimit"},
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/v1/models": {
+      "parameters": [{"$ref":"#/components/parameters/Correlation"}],
+      "get": {
+        "tags": ["Models"],
+        "operationId": "getModels",
+        "summary": "List configured free models and the default choice",
+        "description": "No provider request is made. A configured model may later become unavailable.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "List configured free models and the default choice",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Models"}}}
+          },
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "429": {"$ref":"#/components/responses/RateLimit"},
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/v1/conversations": {
+      "parameters": [{"$ref":"#/components/parameters/Correlation"},{"$ref":"#/components/parameters/Workspace"}],
+      "get": {
+        "tags": ["Conversations"],
+        "operationId": "listConversations",
+        "summary": "List or search recent conversations",
+        "description": "Up to 50 items ordered by update time and ID, both descending. A null nextCursor ends pagination.",
+        "parameters": [{"$ref":"#/components/parameters/Query"},{"$ref":"#/components/parameters/Cursor"}],
+        "responses": {
+          "200": {
+            "description": "List or search recent conversations",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/History"}}}
+          },
+          "400": {"$ref":"#/components/responses/BadRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "429": {"$ref":"#/components/responses/RateLimit"},
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      },
+      "post": {
+        "tags": ["Conversations"],
+        "operationId": "createConversation",
+        "summary": "Create an empty conversation",
+        "description": "The first prompt generates a title if the conversation still has its initial title.",
+        "parameters": [{"$ref":"#/components/parameters/Mutation"}],
+        "requestBody": {
+          "required": false,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/EmptyConversation"},"example":{}}}
+        },
+        "responses": {
+          "201": {
+            "description": "Create an empty conversation",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ConversationResult"}}}
+          },
+          "400": {"$ref":"#/components/responses/BadRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "415": {"$ref":"#/components/responses/UnsupportedMedia"},
+          "429": {"$ref":"#/components/responses/RateLimit"},
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      },
+      "delete": {
+        "tags": ["Conversations"],
+        "operationId": "deleteHistory",
+        "summary": "Permanently delete all conversations and messages for this account",
+        "parameters": [{"$ref":"#/components/parameters/Mutation"}],
+        "responses": {
+          "204": {
+            "description": "Permanently delete all conversations and messages for this account",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+            }
+          },
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "429": {"$ref":"#/components/responses/RateLimit"},
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/v1/conversations/{id}": {
+      "parameters": [{"$ref":"#/components/parameters/Correlation"},{"$ref":"#/components/parameters/ConversationId"},{"$ref":"#/components/parameters/Workspace"}],
+      "get": {
+        "tags": ["Conversations"],
+        "operationId": "readConversation",
+        "summary": "Read a conversation and one page of messages",
+        "description": "The latest 100 messages, or up to 100 older messages before the supplied cursor, in chronological order. A null previousCursor ends pagination.",
+        "parameters": [{"$ref":"#/components/parameters/Before"}],
+        "responses": {
+          "200": {
+            "description": "Read a conversation and one page of messages",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ConversationResult"}}}
+          },
+          "400": {"$ref":"#/components/responses/BadRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "429": {"$ref":"#/components/responses/RateLimit"},
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      },
+      "patch": {
+        "tags": ["Conversations"],
+        "operationId": "renameConversation",
+        "summary": "Rename a conversation",
+        "parameters": [{"$ref":"#/components/parameters/Mutation"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema":{"$ref":"#/components/schemas/Rename"},"example":{"title":"Release checklist"}}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rename a conversation",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+            },
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ConversationResult"}}}
+          },
+          "400": {"$ref":"#/components/responses/BadRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "415": {"$ref":"#/components/responses/UnsupportedMedia"},
+          "429": {"$ref":"#/components/responses/RateLimit"},
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      },
+      "delete": {
+        "tags": ["Conversations"],
+        "operationId": "deleteConversation",
+        "summary": "Permanently delete a conversation and its messages",
+        "parameters": [{"$ref":"#/components/parameters/Mutation"}],
+        "responses": {
+          "204": {
+            "description": "Permanently delete a conversation and its messages",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+            }
+          },
+          "400": {"$ref":"#/components/responses/BadRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "429": {"$ref":"#/components/responses/RateLimit"},
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/v1/conversations/{id}/stream": {
+      "parameters": [{"$ref":"#/components/parameters/Correlation"},{"$ref":"#/components/parameters/ConversationId"},{"$ref":"#/components/parameters/Workspace"}],
+      "post": {
+        "tags": ["Conversations"],
+        "operationId": "streamResponse",
+        "summary": "Send, edit or regenerate a turn over SSE",
+        "description": "One active generation per conversation. Edits and regeneration remove the selected message and all later messages before inference, even if generation fails. Abort the HTTP request to cancel. Never replay an interrupted POST automatically.",
+        "parameters": [{"$ref":"#/components/parameters/Mutation"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/StreamInput"},
+              "example": {"model":"openrouter/free","content":"Suggest a project title."}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "UTF-8 SSE. Ignore comment heartbeats. Parse each data field as StreamEvent. A done or error event terminates the stream. Reload the conversation to obtain IDs and saved text.",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+            },
+            "content": {
+              "text/event-stream": {
+                "schema": {"type":"string"},
+                "x-sse-event-schema": {"$ref":"#/components/schemas/StreamEvent"},
+                "example": "data: {\"type\":\"delta\",\"text\":\"Hello\"}\n\ndata: {\"type\":\"done\"}\n\n"
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/BadRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "415": {"$ref":"#/components/responses/UnsupportedMedia"},
+          "429": {"$ref":"#/components/responses/RateLimit"},
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/health/live": {
+      "parameters": [{"$ref":"#/components/parameters/Correlation"}],
+      "get": {
+        "tags": ["Operations"],
+        "operationId": "liveness",
+        "summary": "Verify the HTTP process can respond",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Verify the HTTP process can respond",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"status":{"type":"string","const":"live"}},
+                  "required": ["status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {"$ref":"#/components/responses/InternalError"}
+        }
+      }
+    },
+    "/health/ready": {
+      "parameters": [{"$ref":"#/components/parameters/Correlation"}],
+      "get": {
+        "tags": ["Operations"],
+        "operationId": "readiness",
+        "summary": "Check PostgreSQL, Redis and drain status within a bounded deadline",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Check PostgreSQL, Redis and drain status within a bounded deadline",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"status":{"type":"string","const":"ready"}},
+                  "required": ["status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {"$ref":"#/components/responses/InternalError"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/metrics": {
+      "parameters": [{"$ref":"#/components/parameters/Correlation"}],
+      "get": {
+        "tags": ["Operations"],
+        "operationId": "metrics",
+        "summary": "Read Prometheus metrics for this API process",
+        "description": "Restrict network access at the ingress. The application does not require a session for scraping.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Read Prometheus metrics for this API process",
+            "headers": {
+              "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+              "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+            },
+            "content": {"text/plain":{"schema":{"type":"string"}}}
+          },
+          "500": {"$ref":"#/components/responses/InternalError"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ProductionSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-nexusai",
+        "description": "Secure HttpOnly SameSite=Lax cookie in production."
+      },
+      "LocalSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "nexusai",
+        "description": "HttpOnly SameSite=Lax cookie in development and test only."
+      }
+    },
+    "parameters": {
+      "Mutation": {
+        "name": "X-NexusAI",
+        "in": "header",
+        "required": true,
+        "description": "CSRF protection for every POST, PATCH and DELETE operation.",
+        "schema": {"type":"string","const":"1"},
+        "example": "1"
+      },
+      "Workspace": {
+        "name": "X-NexusAI-User",
+        "in": "header",
+        "description": "Optional expected account. A mismatch with the current session returns 401.",
+        "schema": {"type":"string","format":"uuid"}
+      },
+      "Correlation": {
+        "name": "X-Correlation-ID",
+        "in": "header",
+        "description": "Optional correlation UUID. The server generates one when omitted.",
+        "schema": {"type":"string","format":"uuid"}
+      },
+      "ConversationId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Conversation owned by the current user.",
+        "schema": {"type":"string","format":"uuid"}
+      },
+      "Query": {
+        "name": "q",
+        "in": "query",
+        "description": "Case-insensitive literal substring in title or message content.",
+        "schema": {"type":"string","maxLength":120}
+      },
+      "Cursor": {
+        "name": "cursor",
+        "in": "query",
+        "description": "Use the last page's nextCursor with the same search query.",
+        "schema": {"type":"string","format":"uuid"}
+      },
+      "Before": {
+        "name": "before",
+        "in": "query",
+        "description": "Use the previousCursor from the last message page.",
+        "schema": {"type":"string","format":"uuid"}
+      }
+    },
+    "headers": {
+      "RequestId": {"description":"Unique request identifier.","schema":{"type":"string","format":"uuid"}},
+      "CorrelationId": {
+        "description": "Validated supplied UUID or the generated request ID.",
+        "schema": {"type":"string","format":"uuid"}
+      },
+      "Session": {
+        "description": "Creates or clears the HTTP-only JWT session cookie, path /, SameSite=Lax. Production also requires Secure.",
+        "schema": {"type":"string"}
+      }
+    },
+    "schemas": {
+      "Register": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":64,"description":"Single line, trimmed."},
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "description": "Trimmed and converted to lowercase."
+          },
+          "password": {"type":"string","format":"password","minLength":12,"maxLength":128,"writeOnly":true}
+        },
+        "required": ["name","email","password"]
+      },
+      "Login": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "description": "Trimmed and converted to lowercase."
+          },
+          "password": {"type":"string","format":"password","minLength":12,"maxLength":128,"writeOnly":true}
+        },
+        "required": ["email","password"]
+      },
+      "User": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "name": {"type":"string","minLength":1,"maxLength":64,"description":"Single line, trimmed."},
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "description": "Trimmed and converted to lowercase."
+          },
+          "theme": {"type":"string","enum":["light","dark"]},
+          "defaultModel": {
+            "type": ["string","null"],
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Send null to use the service default. A saved preference may refer to a retired ID.",
+            "examples": ["openrouter/free"]
+          }
+        },
+        "required": ["id","name","email","theme","defaultModel"]
+      },
+      "UserResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"user":{"$ref":"#/components/schemas/User"}},
+        "required": ["user"]
+      },
+      "Settings": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":64,"description":"Single line, trimmed."},
+          "theme": {"type":"string","enum":["light","dark"]},
+          "defaultModel": {
+            "type": ["string","null"],
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Send null to use the service default. A saved preference may refer to a retired ID.",
+            "examples": ["openrouter/free"]
+          }
+        },
+        "minProperties": 1
+      },
+      "Models": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "description": "Choose a current ID from GET /api/v1/models.",
+                  "examples": ["openrouter/free"]
+                },
+                "name": {"type":"string"}
+              },
+              "required": ["id","name"]
+            },
+            "maxItems": 32,
+            "minItems": 1
+          },
+          "defaultModel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Choose a current ID from GET /api/v1/models.",
+            "examples": ["openrouter/free"]
+          }
+        },
+        "required": ["models","defaultModel"]
+      },
+      "EmptyConversation": {"type":"object","additionalProperties":false,"properties":{}},
+      "Rename": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"title":{"type":"string","minLength":1,"maxLength":120,"description":"Trimmed single-line title."}},
+        "required": ["title"]
+      },
+      "Summary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "title": {"type":"string","minLength":1,"maxLength":120},
+          "updatedAt": {"type":"string","format":"date-time"}
+        },
+        "required": ["id","title","updatedAt"]
+      },
+      "History": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "conversations": {"type":"array","items":{"$ref":"#/components/schemas/Summary"},"maxItems":50},
+          "nextCursor": {"type":["string","null"],"format":"uuid"}
+        },
+        "required": ["conversations","nextCursor"]
+      },
+      "Message": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "role": {"type":"string","enum":["user","assistant"]},
+          "content": {"type":"string"},
+          "model": {
+            "type": ["string","null"],
+            "description": "The selected model ID for an assistant reply, otherwise null."
+          },
+          "status": {"type":"string","enum":["complete","streaming","stopped","error"]}
+        },
+        "required": ["id","role","content","model","status"]
+      },
+      "Conversation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "title": {"type":"string","minLength":1,"maxLength":120},
+          "updatedAt": {"type":"string","format":"date-time"},
+          "messages": {"type":"array","items":{"$ref":"#/components/schemas/Message"},"maxItems":100},
+          "previousCursor": {"type":["string","null"],"format":"uuid"}
+        },
+        "required": ["id","title","updatedAt","messages","previousCursor"]
+      },
+      "ConversationResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"conversation":{"$ref":"#/components/schemas/Conversation"}},
+        "required": ["conversation"]
+      },
+      "StreamInput": {
+        "oneOf": [
+          {
+            "title": "Append a new prompt",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "description": "Choose a current ID from GET /api/v1/models.",
+                "examples": ["openrouter/free"]
+              },
+              "content": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8000,
+                "description": "The complete new user message, trimmed."
+              }
+            },
+            "required": ["model","content"]
+          },
+          {
+            "title": "Edit an existing user message",
+            "description": "Replace this message and remove all subsequent turns before generation.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "description": "Choose a current ID from GET /api/v1/models.",
+                "examples": ["openrouter/free"]
+              },
+              "content": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8000,
+                "description": "The complete new user message, trimmed."
+              },
+              "editId": {"type":"string","format":"uuid"}
+            },
+            "required": ["model","content","editId"]
+          },
+          {
+            "title": "Regenerate an assistant reply",
+            "description": "Remove the selected reply and all later messages before generating its replacement.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "description": "Choose a current ID from GET /api/v1/models.",
+                "examples": ["openrouter/free"]
+              },
+              "regenerateId": {"type":"string","format":"uuid"}
+            },
+            "required": ["model","regenerateId"]
+          }
+        ]
+      },
+      "StreamEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"type":{"const":"delta"},"text":{"type":"string"}},
+            "required": ["type","text"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"type":{"const":"done"}},
+            "required": ["type"]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"type":{"const":"error"},"code":{"type":"string"},"message":{"type":"string"}},
+            "required": ["type","code","message"]
+          }
+        ]
+      },
+      "ErrorResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {"type":"string"},
+              "message": {"type":"string"},
+              "requestId": {"type":"string","format":"uuid"}
+            },
+            "required": ["code","message","requestId"]
+          }
+        },
+        "required": ["error"]
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid JSON, URL, request fields or model.",
+        "headers": {
+          "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+          "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+        },
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResult"}}}
+      },
+      "Unauthorized": {
+        "description": "Invalid credentials or expired, revoked, invalid or missing session.",
+        "headers": {
+          "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+          "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+        },
+        "content": {
+          "application/json": {
+            "schema": {"$ref":"#/components/schemas/ErrorResult"},
+            "example": {
+              "error": {
+                "code": "UNAUTHORIZED",
+                "message": "Please sign in to continue.",
+                "requestId": "f891a6ec-a086-490f-ab91-ecb13b6ad0b0"
+              }
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Untrusted origin or missing mutation header.",
+        "headers": {
+          "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+          "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+        },
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResult"}}}
+      },
+      "NotFound": {
+        "description": "Resource or cursor absent or inaccessible to this account.",
+        "headers": {
+          "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+          "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+        },
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResult"}}}
+      },
+      "Conflict": {
+        "description": "Email already in use, a competing write or a generation already in progress.",
+        "headers": {
+          "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+          "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+        },
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResult"}}}
+      },
+      "TooLarge": {
+        "description": "JSON body exceeds 64 KiB.",
+        "headers": {
+          "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+          "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+        },
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResult"}}}
+      },
+      "UnsupportedMedia": {
+        "description": "Unsupported encoding or character set.",
+        "headers": {
+          "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+          "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+        },
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResult"}}}
+      },
+      "RateLimit": {
+        "description": "Shared API, authentication or generation limit exceeded. Wait before retrying.",
+        "headers": {
+          "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+          "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"},
+          "Retry-After": {"description":"Seconds until this limit resets.","schema":{"type":"integer","minimum":1}}
+        },
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResult"}}}
+      },
+      "InternalError": {
+        "description": "Unexpected error. Report the request ID.",
+        "headers": {
+          "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+          "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+        },
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResult"}}}
+      },
+      "Unavailable": {
+        "description": "A critical dependency is unavailable or the server is draining.",
+        "headers": {
+          "X-Request-ID": {"$ref":"#/components/headers/RequestId"},
+          "X-Correlation-ID": {"$ref":"#/components/headers/CorrelationId"}
+        },
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResult"}}}
+      }
+    }
+  }
+}

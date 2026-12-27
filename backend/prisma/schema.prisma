@@ -1,0 +1,77 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Theme {
+  light
+  dark
+}
+
+enum Role {
+  user
+  assistant
+}
+
+enum MessageStatus {
+  complete
+  streaming
+  stopped
+  error
+}
+
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  email         String         @unique @db.VarChar(254)
+  name          String         @db.VarChar(64)
+  passwordHash  String
+  theme         Theme          @default(light)
+  defaultModel  String?
+  createdAt     DateTime       @default(now())
+  sessions      Session[]
+  conversations Conversation[]
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Conversation {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String    @default("New chat") @db.VarChar(120)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now()) @updatedAt
+  streamId     String?   @db.Uuid
+  streamUntil  DateTime?
+  messages     Message[]
+
+  @@index([userId, updatedAt(sort: Desc), id(sort: Desc)])
+}
+
+model Message {
+  id               String        @id @default(uuid()) @db.Uuid
+  conversationId   String        @db.Uuid
+  conversation     Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  position         Int
+  role             Role
+  content          String        @db.Text
+  model            String?
+  status           MessageStatus @default(complete)
+  createdAt        DateTime      @default(now())
+  promptTokens     Int?
+  completionTokens Int?
+
+  @@unique([conversationId, position])
+}
