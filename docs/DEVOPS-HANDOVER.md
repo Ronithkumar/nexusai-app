@@ -1,6 +1,6 @@
 # DevOps handover
 
-**Status** · Independent QA approved the application for local handover. The repository now includes [Docker Compose and three Linux image targets](CONTAINERS.md). Production rollout remains conditional on the target-environment checks below. No cluster or cloud resources were provisioned.
+**Status** · Independent QA approved the application for local handover. The repository now includes [Docker Compose and three application images and two local data service images](CONTAINERS.md). Production rollout remains conditional on the target-environment checks below. No cluster or cloud resources were provisioned.
 
 ## Runtime contract
 
@@ -58,7 +58,7 @@ Consult [all variables and ranges](ENVIRONMENT.md) before startup. Configuration
 | API → provider | HTTPS 443 to `openrouter.ai` | Public GET to `/api/v1/models` and authenticated streaming POST to `/api/v1/chat/completions`, public CA trust, outbound DNS |
 | Build and test only | npm registry, Prisma engine distribution, optional browser downloads | Use approved registries, mirrors and caches. Inter fonts are bundled locally |
 | Local development only | Vite 5173, API 4000 | `npm run dev` proxies the relative API paths |
-| Local Compose only | Loopback 8080 → web 8080 → API 4000 | Caddy serves the SPA and forwards API requests. PostgreSQL, Redis and the API have no published host ports. |
+| Local Compose only | Loopback 8080 → web 8080 → API 4000 | Nginx serves the SPA and forwards API requests. PostgreSQL, Redis and the API have no published host ports. |
 | Browser tests only | Vite preview 5174, test API 4001 | Synthetic AI and isolated services, bound to loopback |
 
 ### Reverse proxy and streaming

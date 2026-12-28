@@ -14,7 +14,8 @@
 !frontend/vite.config.ts
 !frontend/public/**
 !frontend/src/**
-!docker/Caddyfile
+!docker/nginx.conf
+!docker/compose-migrate.sh
 **/.env*
 **/.npmrc
 **/*.pem

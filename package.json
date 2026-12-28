@@ -28,7 +28,7 @@
     "start": "npm start -w backend",
     "db:generate": "npm run generate -w backend",
     "db:migrate": "npm run migrate -w backend",
-    "db:migrate:test": "node scripts/migrate-test.mjs",
+    "db:migrate:test": "tsx scripts/migrate-test.ts",
     "test": "npm test -w backend",
     "test:coverage": "npm run coverage -w backend",
     "test:e2e": "playwright test",

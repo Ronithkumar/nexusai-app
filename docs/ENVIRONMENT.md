@@ -4,18 +4,19 @@ Copy [backend/.env.example](../backend/.env.example) to `backend/.env` for local
 
 ## Docker Compose and pod settings
 
-From the repository root, `npm run compose:init` creates an ignored `.env` from [the Compose template](../.env.example). Each secret is generated from 32 random bytes and encoded as hex for use in URLs. The command leaves existing files unchanged. The four names below belong to the Compose configuration and are separate from the API's own environment.
+From the repository root, `npm run compose:init` creates an ignored `.env` from [the Compose template](../.env.example). Each secret is generated from 32 random bytes and encoded as hex for use in URLs. For an older three-secret setup, the initializer appends only the missing API database credential. It keeps existing values. The five names below belong to the Compose configuration and are separate from the API's own environment.
 
 | Root variable | Local use |
 | --- | --- |
 | `NEXUSAI_WEB_PORT` | Host loopback port, default 8080. Sets the published port and both allowed browser origins. |
-| `NEXUSAI_POSTGRES_PASSWORD` | Initializes the PostgreSQL role and supplies both the API and migration `DATABASE_URL`. Preserve it with the named volume. |
+| `NEXUSAI_POSTGRES_PASSWORD` | Initializes the database owner and supplies the migration job's `DATABASE_URL`. Preserve it with the named volume. |
+| `NEXUSAI_API_DB_PASSWORD` | Independent password for the `nexusai_api` login. Use 64 hex characters. The local migration job applies the password and table grants before the API starts. |
 | `NEXUSAI_REDIS_PASSWORD` | Protects the Redis instance and supplies the API's `REDIS_URL`. |
 | `NEXUSAI_JWT_SECRET` | Supplies the API's `JWT_SECRET`. Rotation invalidates existing sessions. |
 
 Only the API reads the optional `backend/.env`. Compose overrides `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `HOST`, `PORT`, `NODE_ENV`, `CORS_ORIGINS` and `TRUST_PROXY_HOPS`. Other settings, including `OPENROUTER_API_KEY`, model selection and request limits, come from that file or the API defaults. Keep unrelated secrets out of it. Rerun `docker compose up --wait` to apply edits. Check for exported `NEXUSAI_*` variables if a shell overrides the root file.
 
-The compiled API image defaults to production on `0.0.0.0:4000`. Compose uses development cookies for loopback HTTP. In pods use the [API variables below](#express-api) directly, with HTTPS origins and shared runtime secrets. Set `API_UPSTREAM` on the **web container** to the API Service and port, or `127.0.0.1:4000` when sharing a network namespace. It defaults to `api:4000` and is read by Caddy at startup. See [Docker and Kubernetes pods](CONTAINERS.md).
+The compiled API image defaults to production on `0.0.0.0:4000`. Compose uses development cookies for loopback HTTP. In pods use the [API variables below](#express-api) directly, with HTTPS origins and shared runtime secrets. Set `API_UPSTREAM` on the **web container** to the API Service and port, or `127.0.0.1:4000` when sharing a network namespace. It defaults to `api:4000` and is read by Nginx at startup. See [Docker and Kubernetes pods](CONTAINERS.md).
 
 ## Express API
 
@@ -61,6 +62,8 @@ The Redis client uses atomic Lua increments with a 60-second TTL, retries connec
 Vite reads optional settings in [frontend/.env.example](../frontend/.env.example) from `frontend/.env` for development and preview. `WEB_PORT` defaults to 5173. `API_PROXY_TARGET` defaults to `http://127.0.0.1:4000`. Use an HTTP(S) origin. Changing the web port also requires updating the API origin allowlist. The production bundle calls relative `/api/v1` URLs. Serve those from the same origin through a reverse proxy. No provider, database, or session secrets belong in frontend variables.
 
 ## Automated testing
+
+The migration helper, API integration tests, Playwright server and browser fixtures share [one isolation check](../backend/tests/targets.ts). It compares test targets against application URLs in both the shell and `backend/.env`, ignoring credentials and normalizing loopback names, ports and database numbers. It cannot identify different DNS aliases for the same remote server. Always provision disposable test resources.
 
 Use `backend/.env.test` or exported `TEST_DATABASE_URL` and `TEST_REDIS_URL` pointing to dedicated test resources. Apply the schema with `npm run db:migrate:test`. Tests create transient accounts, write messages, change session expiry and execute deletes. Use only disposable data. Without these variables Vitest skips the external integration suite, and the browser harness refuses to start. Normal development URLs never serve as test fallbacks.
 

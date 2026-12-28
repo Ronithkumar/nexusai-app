@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
-import { config } from 'dotenv'
+import { testTargets } from '../backend/tests/targets.js'
 import { startServer } from '../backend/src/server.js'
 import { readConfig } from '../backend/src/config.js'
 import { AIError, createOpenRouter, type AIProvider } from '../backend/src/ai/index.js'
 
-config({ path: 'backend/.env.test', quiet: true })
-if (!process.env.TEST_DATABASE_URL || !process.env.TEST_REDIS_URL) throw new Error('Set isolated TEST_DATABASE_URL and TEST_REDIS_URL')
+const { TEST_DATABASE_URL, TEST_REDIS_URL } = testTargets()
+if (!TEST_DATABASE_URL || !TEST_REDIS_URL) throw new Error('Set isolated TEST_DATABASE_URL and TEST_REDIS_URL')
 const settings = readConfig({
   NODE_ENV: 'test', LOG_LEVEL: 'silent', PORT: '4001', JWT_SECRET: randomUUID(),
   CORS_ORIGINS: 'http://127.0.0.1:5174', AUTH_REQUESTS_PER_MINUTE: '500', API_REQUESTS_PER_MINUTE: '2000',
-  DATABASE_URL: process.env.TEST_DATABASE_URL, REDIS_URL: process.env.TEST_REDIS_URL,
+  DATABASE_URL: TEST_DATABASE_URL, REDIS_URL: TEST_REDIS_URL,
 })
 const { models, defaultModel } = createOpenRouter(settings)
 const provider: AIProvider = {

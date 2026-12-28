@@ -2,11 +2,11 @@ import { test, expect, type Page } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
 import { randomUUID } from 'node:crypto'
 import { PrismaClient } from '@prisma/client'
-import { config } from 'dotenv'
+import { testTargets } from '../backend/tests/targets.js'
 
-config({ path: 'backend/.env.test', quiet: true })
-if (!process.env.TEST_DATABASE_URL) throw new Error('Provide TEST_DATABASE_URL for browser testing.')
-const prisma = new PrismaClient({ datasourceUrl: process.env.TEST_DATABASE_URL })
+const { TEST_DATABASE_URL } = testTargets()
+if (!TEST_DATABASE_URL) throw new Error('Provide TEST_DATABASE_URL for browser testing.')
+const prisma = new PrismaClient({ datasourceUrl: TEST_DATABASE_URL })
 const accounts: string[] = []
 const password = randomUUID()
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -67,6 +67,30 @@ test('missing provider setup preserves the draft and rechecks before sending', a
   await expect(input(page)).toHaveValue('Keep my draft')
   await button(page, 'Send message').click()
   await expect(page.getByRole('table')).toBeVisible()
+})
+
+test('a rejected send cannot replace the next draft and a rejected edit keeps its target', async ({ page }) => {
+  await register(page)
+  await prompt(page, 'Original question')
+  await expect(button(page, 'Edit message')).toBeEnabled()
+  let release!: () => void
+  const blocked = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/conversations/*/stream', async route => {
+    await blocked
+    await route.fulfill({ status: 400, json: { error: { code: 'INVALID_MODEL', message: 'Model rejected' } } })
+  })
+  await prompt(page, 'Rejected question')
+  await expect(button(page, 'Stop generating')).toBeVisible()
+  await input(page).fill('My next question')
+  release()
+  await expect(page.getByText('Model rejected')).toBeVisible()
+  await expect(input(page)).toHaveValue('My next question')
+  await button(page, 'Edit message').click()
+  await page.route('**/conversations/*', route => route.abort(), { times: 1 })
+  await prompt(page, 'Rejected edit')
+  await expect(page.getByText('Model rejected')).toBeVisible()
+  await expect(button(page, 'Cancel edit')).toBeVisible()
+  await expect(input(page)).toHaveValue('Rejected edit')
 })
 
 test('guest keyboard navigation, draft, model menu and authentication boundary', async ({page}) => {

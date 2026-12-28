@@ -4,7 +4,17 @@
 
 **Independent sign-off for local application handover.** The initial independent runs passed all 69 backend tests and all 10 browser tests. No known Critical or High defects remain open. Production approval remains conditional on the target-environment checks in the [DevOps handover](DEVOPS-HANDOVER.md).
 
-## Container verification
+## Security regression on 28 December 2026
+
+The [architecture and security audit](SECURITY.md#architecture-and-security-audit) records the image comparisons, design decisions and release conditions. The updated suite passed **75 backend tests** with 96.88% statement, 91.02% branch, 94.91% function and 97.85% line coverage. The run used disposable PostgreSQL and Redis instances, with the integration suite enabled. All **13 Chrome tests** passed through the native Playwright harness.
+
+New checks cover database isolation, expired-session cleanup failure, unavailable model preferences, cross-session ownership and preserving the next draft when a send fails. The draft regression waits for the previous turn to be editable before sending the next one.
+
+All 13 cases also passed through the non-root Nginx image with Vite preview replaced by the container. The test API still used mocked inference. The Docker Desktop hostname initially returned an intermittent 502 when forwarding to the IPv4-only test server. The rerun used the IPv4 endpoint explicitly. Normal Compose uses service DNS. A separate production-mode API check verified the `__Host-` cookie prefix, Secure, HttpOnly, SameSite=Lax, host-only scope and rejection of the old session after logout. This checked response headers and revocation, leaving actual ingress TLS for staging.
+
+Separate Chrome checks against the compiled Nginx and Node containers covered sign-up, HTTP-only cookies, conversation creation, rename, reload, origin and mutation-header rejection, deletion, logout and sign-in. Both a fresh volume and an upgraded volume passed. A synthetic pre-upgrade row remained intact. The API login could neither create roles nor modify the migration history. These checks used synthetic accounts without an OpenRouter key.
+
+## Original Compose verification on 27 December 2026
 
 The [Compose workflow](CONTAINERS.md) was exercised on Docker Desktop with Linux amd64 containers and Compose 5.5.1. The images used Node.js 24.24.0, Caddy 2.11.9, PostgreSQL 18.7 and Redis 8.12.2. An independent review checked Compose resolution, credential generation with LF and CRLF templates, preservation of existing settings, build context exclusions and the smoke helper. Runtime checks were performed separately.
 

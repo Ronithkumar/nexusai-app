@@ -23,7 +23,7 @@
 
 NexusAI is a TypeScript application with a React client, an Express API, PostgreSQL persistence and Redis-backed rate limits. The server holds the provider key and streams text over Server-Sent Events (SSE). You can choose a specific free model or let OpenRouter route a request to an eligible free model.
 
-**Project status** · The latest regression passed 72 backend tests and 11 browser tests. Automated tests use mocked inference. Separate live smoke tests verified streamed and persisted responses from all three default choices. Free capacity varies by account and time. See the [test evidence](docs/QA-REPORT.md) and [known limitations](docs/KNOWN-ISSUES.md).
+**Project status** · The [security audit](docs/SECURITY.md#architecture-and-security-audit) covers the runtime images and trust boundaries. The latest regression passed 75 backend tests and 13 browser tests. Automated tests use mocked inference. Separate live smoke tests verified streamed and persisted responses from all three default choices. Free capacity varies by account and time. See the [test evidence](docs/QA-REPORT.md) and [known limitations](docs/KNOWN-ISSUES.md).
 
 ## Contents
 
@@ -80,7 +80,7 @@ npm run compose:up
 npm run compose:check
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080) and choose **Sign up**. Compose starts with a separate database, so existing native accounts and chats stay in their original database. There is no default account. The first run generates local credentials in the ignored root `.env`, builds the web, API and migration images, applies migrations and waits for healthy services.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080) and choose **Sign up**. Compose starts with a separate database, so existing native accounts and chats stay in their original database. There is no default account. The first run generates local credentials in the ignored root `.env`, builds the five service images, applies migrations and waits for healthy services.
 
 **To get live replies**, put `OPENROUTER_API_KEY` in `backend/.env`. Compose reuses an existing key. After saving a new key, run `docker compose up --wait`. The [model catalog](http://127.0.0.1:8080/api/v1/models) reports `configured` without revealing the key. The check command never sends a prompt.
 
@@ -251,7 +251,7 @@ nexusai-app/
 ├── e2e/                   Browser suites and test-only provider server
 ├── docs/                  Reference guides, API contract and QA evidence
 ├── scripts/               Development, Compose setup, checks and test migrations
-├── docker/Caddyfile       Static web server and streaming API proxy
+├── docker/                Nginx proxy and local database permissions
 ├── Dockerfile             Linux web, API and one-shot migration images
 ├── compose.yaml           Local five-service environment
 ├── package-lock.json      Shared dependency lockfile
@@ -316,7 +316,7 @@ The provider suite mocks network responses. API and browser suites use test-only
 
 | Command | Purpose |
 | --- | --- |
-| `npm run compose:init` | Create private local settings once, preserving an existing root `.env` |
+| `npm run compose:init` | Generate missing Compose settings and preserve existing credentials |
 | `npm run compose:up` | Initialize, build, migrate and start the stack in the background |
 | `npm run compose:check` | Check web assets, routing, operational path isolation and model discovery |
 | `npm run compose:down` | Stop and remove local containers and networks, keeping PostgreSQL data |
