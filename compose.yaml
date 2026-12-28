@@ -1,10 +1,13 @@
 name: nexusai
 
-x-database-url: &database-url "postgresql://nexusai:${NEXUSAI_POSTGRES_PASSWORD:?Run npm run compose:init}@postgres:5432/nexusai?connection_limit=5&pool_timeout=5&connect_timeout=3"
-
 services:
   postgres:
-    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    image: nexusai-postgres:local
+    build:
+      context: .
+      target: postgres
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     environment:
       POSTGRES_DB: nexusai
       POSTGRES_USER: nexusai
@@ -20,8 +23,12 @@ services:
       start_period: 10s
 
   redis:
-    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
-    user: redis
+    image: nexusai-redis:local
+    build:
+      context: .
+      target: redis
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     environment:
       REDIS_PASSWORD: ${NEXUSAI_REDIS_PASSWORD:?Run npm run compose:init}
     command:
@@ -45,8 +52,12 @@ services:
       context: .
       target: migrate
     environment:
-      DATABASE_URL: *database-url
+      DATABASE_URL: "postgresql://nexusai:${NEXUSAI_POSTGRES_PASSWORD:?Run npm run compose:init}@postgres:5432/nexusai"
+      API_DB_PASSWORD: ${NEXUSAI_API_DB_PASSWORD:?Run npm run compose:init}
       CHECKPOINT_DISABLE: "1"
+    command: ["sh", "/app/docker/compose-migrate.sh"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     networks: [data]
     depends_on:
       postgres:
@@ -68,7 +79,7 @@ services:
       PORT: "4000"
       CORS_ORIGINS: "http://127.0.0.1:${NEXUSAI_WEB_PORT:-8080},http://localhost:${NEXUSAI_WEB_PORT:-8080}"
       TRUST_PROXY_HOPS: "1"
-      DATABASE_URL: *database-url
+      DATABASE_URL: "postgresql://nexusai_api:${NEXUSAI_API_DB_PASSWORD:?Run npm run compose:init}@postgres:5432/nexusai?connection_limit=5&pool_timeout=5&connect_timeout=3"
       REDIS_URL: "redis://:${NEXUSAI_REDIS_PASSWORD:?Run npm run compose:init}@redis:6379/0"
       JWT_SECRET: ${NEXUSAI_JWT_SECRET:?Run npm run compose:init}
     networks: [app, data]
@@ -108,6 +119,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
+        restart: true
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 10s

@@ -5,9 +5,13 @@ import type { Runtime } from '../runtime.js'
 import { authenticate, publicUser } from '../services/auth.js'
 import { loginSchema, registerSchema, settingsSchema } from '../validation.js'
 
-export function ensureModel(runtime: Runtime, model: string) {
+export async function ensureModel(runtime: Runtime, model: string) {
   if (!runtime.provider.models.some(item => item.id === model)) {
     throw new ApiError(400, 'INVALID_MODEL', 'Choose an available free model.')
+  }
+  const listed = await runtime.provider.listModels?.()
+  if (listed && !listed.some(item => item.id === model)) {
+    throw new ApiError(400, 'MODEL_UNAVAILABLE', 'This model is no longer listed as free. Refresh and select another model.')
   }
 }
 
@@ -25,7 +29,7 @@ export function authController(runtime: Runtime) {
   }
   const update: RequestHandler = async (req, res) => {
     const data = settingsSchema.parse(req.body)
-    if (data.defaultModel) ensureModel(runtime, data.defaultModel)
+    if (data.defaultModel) await ensureModel(runtime, data.defaultModel)
     const user = await runtime.db.user.update({
       where: { id: res.locals.user.id }, data, select: publicUser,
     })

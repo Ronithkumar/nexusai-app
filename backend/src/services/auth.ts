@@ -60,7 +60,7 @@ export async function verifySession(config: Config, token: unknown) {
 type Login = z.infer<typeof loginSchema>
 type Registration = z.infer<typeof registerSchema>
 
-export async function authenticate({ db, config }: Runtime, input: Login | Registration) {
+export async function authenticate({ db, config, log }: Runtime, input: Login | Registration) {
   const expiresAt = new Date(Date.now() + config.SESSION_HOURS * 3600_000)
   const id = randomUUID()
   let user
@@ -90,6 +90,8 @@ export async function authenticate({ db, config }: Runtime, input: Login | Regis
     user = profile
     await db.session.create({ data: { id, userId: user.id, expiresAt } })
   }
-  await db.session.deleteMany({ where: { expiresAt: { lte: new Date() } } })
+  // Session validity is checked on every request. Cleanup must not fail a committed sign-in.
+  void db.session.deleteMany({ where: { expiresAt: { lte: new Date() } }, limit: 100 })
+    .catch(() => log.warn('Expired session cleanup deferred'))
   return { user, expiresAt, token: await signSession(config, user.id, id, expiresAt) }
 }

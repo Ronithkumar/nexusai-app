@@ -10,8 +10,9 @@ import { readConfig } from '../src/config.js'
 import { startServer } from '../src/server.js'
 import { beginTurn, finishTurn } from '../src/services/chat.js'
 import { isReady } from '../src/runtime.js'
+import { testTargets } from './targets.js'
 
-const { TEST_DATABASE_URL, TEST_REDIS_URL } = process.env
+const { TEST_DATABASE_URL, TEST_REDIS_URL } = testTargets()
 const api = '/api/v1'
 const origin = 'http://localhost:5173'
 const model = 'test/model:free'
@@ -131,6 +132,9 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('API using real PostgreSQ
       await http.get(api + '/models').set(headers).expect(200, { configured: true, models: [], defaultModel: null })
       const retired = await http.post(path + '/stream').set(first).send(input).expect(400)
       expect(retired.body.error.code).toBe('MODEL_UNAVAILABLE')
+      const preference = await http.patch(api + '/auth/me').set(first).send({ defaultModel: model }).expect(400)
+      expect(preference.body.error.code).toBe('MODEL_UNAVAILABLE')
+      expect((await http.get(api + '/auth/me').set(first)).body.user.defaultModel).toBeNull()
       expect((await http.get(path).set(first)).body.conversation.messages).toEqual([])
       expect(incoming.length).toBe(count)
     } finally {
@@ -174,6 +178,19 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('API using real PostgreSQ
     } finally {
       info.mockRestore()
       warn.mockRestore()
+    }
+  })
+
+  it('keeps a committed login valid when bounded session cleanup fails', async () => {
+    const cleanup = vi.spyOn(instance.runtime.db.session, 'deleteMany').mockRejectedValueOnce(new Error('Maintenance unavailable'))
+    try {
+      const { email, password } = account
+      const response = await http.post(api + '/auth/login').set({ ...headers, 'X-Forwarded-For': makeIp() })
+        .send({ email, password }).expect(200)
+      expect(cleanup).toHaveBeenCalledWith(expect.objectContaining({ limit: 100 }))
+      await http.get(api + '/auth/me').set(headers).set('Cookie', session(response)).expect(200)
+    } finally {
+      cleanup.mockRestore()
     }
   })
 

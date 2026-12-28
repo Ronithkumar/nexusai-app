@@ -73,14 +73,10 @@ export function streamController(runtime: Runtime): RequestHandler {
   return async (req, res) => {
     const id = idSchema.parse(req.params.id)
     const input = promptSchema.parse(req.body)
-    ensureModel(runtime, input.model)
     if (runtime.provider.configured === false) {
       throw new ApiError(503, 'PROVIDER_UNCONFIGURED', 'Configure OpenRouter on the server to enable chat.')
     }
-    const listed = await runtime.provider.listModels?.()
-    if (listed && !listed.some(m => m.id === input.model)) {
-      throw new ApiError(400, 'MODEL_UNAVAILABLE', 'This model is no longer listed as free. Refresh and select another model.')
-    }
+    await ensureModel(runtime, input.model)
     if (runtime.draining) throw unavailable()
     if (res.destroyed) return
     const abort = new AbortController()

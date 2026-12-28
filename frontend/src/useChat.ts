@@ -5,7 +5,12 @@ const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 export function useChat(report: (error: unknown) => void) {
   const [chat, setChat] = useState<Chat>()
-  const [draft, setDraft] = useState('')
+  const [draft, updateDraft] = useState('')
+  const draftRevision = useRef(0)
+  function setDraft(value: string) {
+    draftRevision.current++
+    updateDraft(value)
+  }
   const [editing, edit] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -65,6 +70,12 @@ export function useChat(report: (error: unknown) => void) {
     const run = ++generation.current
     const controller = new AbortController()
     abort.current = controller
+    const revision = draftRevision.current
+    function restoreDraft() {
+      if (!prompt.content || revision !== draftRevision.current) return
+      updateDraft(prompt.content)
+      edit(prompt.editId)
+    }
     setBusy(true)
     let target = chat
     let submitted = false
@@ -78,7 +89,8 @@ export function useChat(report: (error: unknown) => void) {
       const list = replace ? target.messages.slice(0, target.messages.findIndex(m => m.id === replace)) : [...target.messages]
       if (prompt.content) {
         list.push({ id: 'draft', content: prompt.content, role: 'user', status: 'complete' })
-        resetDraft()
+        if (revision === draftRevision.current) updateDraft('')
+        edit(undefined)
       }
       const waiting: Message = { id: 'reply', role: 'assistant', model: prompt.model, content: '', status: 'streaming' }
       setChat({ ...target, messages: [...list, waiting] })
@@ -100,15 +112,13 @@ export function useChat(report: (error: unknown) => void) {
           }
           if (run === generation.current) {
             setChat(result)
-            if (prompt.content && result.messages.at(-1)?.id === target.messages.at(-1)?.id) {
-              setDraft(prompt.content)
-              edit(prompt.editId)
-            }
+            if (result.messages.at(-1)?.id === target.messages.at(-1)?.id) restoreDraft()
           }
         } catch (e) {
           if (run === generation.current) {
             setChat(target)
-            if (prompt.content) setDraft(prompt.content)
+            // A failed read after a completed stream is not a failed submission.
+            if (failure instanceof ApiError && (failure.status < 500 || failure.code === 'PROVIDER_UNCONFIGURED')) restoreDraft()
             failure ??= e
           }
         }
